@@ -12,6 +12,8 @@
 
 `runtime/camera.js`、`runtime/transitions.js` 与 `checks/continuity.js` 来自本仓库原有镜头和转场实现，不属于上述上游技能。镜头与转场现统一归入 motion；跨模块素材和分镜验证归入 `scripts/validation/`，其来源记录仍保留在本页。
 
+另参考本地 `tools/openmotion/skills/openmotion-director/references/action-script.md` 与创作复查指导，只吸收“简短动作决策记录、按歧义展开、原型后允许修订、实际播放复看”的工作方法。本页未复制其代码或逐项模板，也未把 OpenMotion 的产品交付要求迁入数语流程。该本地 OpenMotion 仓库另行维护，不作为数语运行时依赖。
+
 该上游快照未提供覆盖以上三个技能的统一 LICENSE 文件，也未在其目录发现明确的文件级授权声明。本记录保留出处，不把“可查看源码”写成 MIT、CC0 或其他未经声明的授权。
 
 ## 特定素材的许可不能扩大到整个仓库

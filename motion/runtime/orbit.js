@@ -23,5 +23,16 @@
       });
     };
   }
-  root.ShuyuOrbit = { orbit };
+  // Keep the unwrapped angle for drawing a continuous trail. The orbit's
+  // screen radius is in pixels; modulus is in mathematical units.
+  function power({angle}, modulus, degree) {
+    if (!Number.isFinite(angle) || !Number.isFinite(modulus) || modulus < 0 ||
+        !Number.isSafeInteger(degree) || degree < 1) {
+      throw new RangeError('Expected a finite angle, nonnegative modulus and positive integral degree');
+    }
+    const a = degree * angle, r = modulus ** degree;
+    if (!Number.isFinite(a) || !Number.isFinite(r)) throw new RangeError('Power out of range');
+    return {angle:a, modulus:r, re:r*Math.cos(a), im:-r*Math.sin(a)};
+  }
+  root.ShuyuOrbit = { orbit, power };
 })(globalThis);

@@ -12,7 +12,7 @@ RESERVED = {'con', 'prn', 'aux', 'nul', *(f'com{i}' for i in range(1, 10)),
             *(f'lpt{i}' for i in range(1, 10))}
 
 
-def start_film(project, mode, *, title=None, omega=None, manim='auto', narration=None, captions=None):
+def start_film(project, mode='explainer', *, title=None, omega=None, manim='auto', narration=None, captions=None):
     if not re.fullmatch(r'[a-z0-9][a-z0-9_-]*', project) or project in RESERVED:
         raise ValueError('Project ID must use lowercase letters, digits, hyphens or underscores; not a reserved filename')
     if mode not in MODES or manim not in ('auto', 'selected', 'off'):
@@ -23,7 +23,7 @@ def start_film(project, mode, *, title=None, omega=None, manim='auto', narration
         raise ValueError('Invalid narration or captions choice')
     if narration == 'off' and captions != 'off':
         raise ValueError('narration: off requires captions: off; object labels are independent of speech captions')
-    omega = omega if omega is not None else ('off' if mode == 'story-animation' else 'on')
+    omega = omega if omega is not None else 'off'
     if omega not in ('on', 'off'):
         raise ValueError('omega must be on or off')
     if mode == 'story-animation' and omega != 'off':
@@ -41,6 +41,15 @@ def start_film(project, mode, *, title=None, omega=None, manim='auto', narration
     template = ROOT / 'scripts/templates' / mode
     body = (template / 'BRIEF.md').read_text(encoding='utf-8')
     direction = (template / 'DIRECTION.md').read_text(encoding='utf-8')
+    if mode == 'explainer':
+        if narration == 'voiceover':
+            direction += ('\n## 旁白与动画\n\n'
+                          '写下关键句与对应的动作。旁白交代为什么做、凭什么推出下一步。'
+                          '把指代落到能看见的对象上，用实测词时间标出动作、落定和留给观察的区间。\n')
+        else:
+            direction += '\n关闭旁白时，用连续动作和必要标注交代条件、推理和结论。\n'
+        if omega == 'on':
+            direction += '\n## Omega\n\n注明正文出镜时机、指向的对象和退出时机，检查遮挡。\n'
     sound_choice = ('零人声、零台词；按镜头时钟编排音乐与非人声音效。' if narration == 'off'
                     else ('按显式 narration: voiceover 选择制作画外音剧情变体；' if mode == 'story-animation'
                           else '保留画外配音；') + f'配音字幕为 {captions}。')
@@ -64,29 +73,27 @@ def start_film(project, mode, *, title=None, omega=None, manim='auto', narration
 def main(argv=None):
     parser = argparse.ArgumentParser(description='创建本地影片的简报与导演稿，选择讲解或无讲解模式。')
     parser.add_argument('project', help='new film ID, e.g. geometry-adventure')
-    parser.add_argument('--mode', choices=MODES, help='explainer = 讲解；story-animation = 无讲解剧情动画')
+    parser.add_argument('--mode', choices=MODES, help='默认 explainer 讲解，story-animation 为无讲解剧情动画')
     parser.add_argument('--title')
-    parser.add_argument('--omega', choices=('on', 'off'))
+    parser.add_argument('--omega', choices=('on', 'off'), help='讲解角色默认关闭，讲解片可用 --omega on 启用')
     parser.add_argument('--manim', choices=('auto', 'selected', 'off'), default='auto')
     parser.add_argument('--narration', choices=('off', 'voiceover'),
                         help='story-animation 默认 off（零人声、零台词）；voiceover 仅用于明确要求的配音变体')
     parser.add_argument('--captions', choices=('on', 'off'),
                         help='讲解配音默认 on；剧情动画默认 off；narration off 时必须 off')
     args = parser.parse_args(argv)
-    if args.mode is None:
-        if not sys.stdin.isatty():
-            parser.error('非交互调用请指定 --mode explainer 或 --mode story-animation')
-        print('1. 讲解模式：口播驱动，可使用 Omega 讲解员\n'
+    if args.mode is None and sys.stdin.isatty():
+        print('1. 讲解模式（默认）：动画与旁白共同讲解，Omega 默认关闭\n'
               '2. 无讲解模式：零人声、零台词、无配音字幕；故事、动作、音乐与音效驱动')
         try:
-            choice = input('选择制作模式 [1/2]：').strip()
+            choice = input('选择制作模式 [1/2，回车选 1]：').strip() or '1'
         except EOFError:
             parser.error('未选择模式；可使用 --mode 指定')
         args.mode = {'1': 'explainer', '2': 'story-animation'}.get(choice, choice)
         if args.mode not in MODES:
             parser.error('请选择 1 或 2，或使用 --mode 指定')
     try:
-        result = start_film(args.project, args.mode, title=args.title, omega=args.omega,
+        result = start_film(args.project, args.mode or 'explainer', title=args.title, omega=args.omega,
                             manim=args.manim, narration=args.narration, captions=args.captions)
     except (ValueError, OSError) as exc:
         parser.error(str(exc))

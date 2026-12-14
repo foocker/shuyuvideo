@@ -11,6 +11,7 @@ FILES = {
     'lib/omega.js': REPO / 'character/omega/lib/omega.js',
     'lib/stage.js': REPO / 'character/omega/stage.js',
     'lib/camera.js': REPO / 'motion/runtime/camera.js',
+    'lib/construction.js': REPO / 'motion/runtime/construction.js',
     'lib/travel.js': REPO / 'motion/runtime/travel.js',
     'lib/orbit.js': REPO / 'motion/runtime/orbit.js',
     'lib/band.js': REPO / 'motion/runtime/band.js',

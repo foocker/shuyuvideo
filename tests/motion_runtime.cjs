@@ -7,7 +7,7 @@ const { gsap } = require('gsap');
 
 // Exercise the published scripts copied into standalone film bundles.
 const assets = process.argv[2];
-for (const name of ['camera.js', 'transitions.js', 'travel.js']) {
+for (const name of ['camera.js', 'transitions.js', 'travel.js', 'construction.js']) {
   vm.runInThisContext(readFileSync(path.join(assets, 'lib', name), 'utf8'));
 }
 const camera = globalThis.ShuyuCamera;
@@ -15,6 +15,74 @@ const transitions = globalThis.ShuyuTransitions;
 const checks = globalThis.ShuyuMotionChecks;
 assert.equal(typeof globalThis.ShuyuTravel.path, 'function');
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
+
+test('construction retimes marks and supporting lines with the narration', () => {
+  const { sequence, stroke } = globalThis.ShuyuConstruction;
+  const steps = [
+    { id: 'mark', draw: ['meet', 'explain'], after: ['arc'] },
+    { id: 'arc', draw: [0, 'meet'], dim: ['explain', 5], rest: .2 }
+  ];
+  const clock = {meet: 2, explain: 3};
+  const at = sequence(steps, clock);
+  const before = at(1);
+  assert.equal(before.arc.progress, .5);
+  assert.equal(before.mark.opacity, 0);
+  assert.ok(at(2).arc.complete);
+  assert.ok(at(2.5).mark.drawing);
+  assert.equal(at(3).arc.opacity, 1);
+  close(at(4).arc.opacity, .6);
+  close(at(6).arc.opacity, .2);
+  assert.deepEqual(at(1), before);
+  const retimed = sequence(steps, {...clock, meet: 1});
+  assert.ok(retimed(1).arc.complete && !at(1).arc.complete);
+  const path = {style:{}, getTotalLength:()=>200, hasAttribute:()=>true,
+    getAttribute:()=>'1', getPointAtLength:x=>({x,y:42})};
+  const pen = {style:{}, setAttribute(k,v){ this[k]=v; }};
+  for (const t of [1, 4, 0, 1]) {
+    const state = at(t).arc;
+    stroke(path, state, pen);
+    close(pen.cx, state.progress * 200);
+    close(Number(path.style.strokeDashoffset), 1 - state.progress);
+    assert.equal(pen.style.opacity, t === 1 ? '1' : '0');
+  }
+  path.getTotalLength = () => 0;
+  stroke(path, before.arc, pen);
+  assert.equal(path.style.opacity, '0');
+  assert.equal(pen.style.opacity, '0');
+  path.getTotalLength = () => 140;
+  stroke(path, before.arc, pen);
+  assert.equal(path.style.opacity, '1');
+  assert.equal(pen.style.opacity, '1');
+  close(pen.cx, 70);
+  assert.throws(()=>sequence(steps, {}), /anchor/);
+  assert.throws(()=>sequence([...steps, steps[0]], clock), /duplicate/);
+  assert.throws(()=>sequence([{id:'x', draw:[0, 1], after:['y']}]), /Unknown/);
+  assert.throws(()=>sequence([{id:'x', draw:[2, 1]}]), /increasing/);
+  assert.throws(()=>sequence([{id:'x', draw:[1, 3], dim:[2, 4]}]), /Dimming/);
+  assert.throws(()=>sequence([steps[1], {id:'early', draw:[1, 2], after:['arc']}], clock), /before arc/);
+  assert.throws(()=>at(NaN), TypeError);
+});
+
+test('construction marks track the figure and disappear when a relation fails', () => {
+  const { rightAngle, equalTicks } = globalThis.ShuyuConstruction;
+  const a = [40, 80], h = [120, 80], c = [120, 0];
+  const mark = rightAngle(a, h, c, 10);
+  assert.equal(mark, 'M110,80L110,70L120,70');
+  assert.equal(rightAngle(a, h, [120.001, 0]), 'M0 0');
+  assert.equal(rightAngle(h, h, c), 'M0 0');
+  const rotated = rightAngle([30, 40], [0, 0], [-40, 30], 10).slice(1).split(/[L,]/).map(Number);
+  assert.equal(rotated.length, 6);
+  [6, 8, -2, 14, -8, 6].forEach((value, i) => close(rotated[i], value));
+  assert.equal(rightAngle(a, h, c, 10), mark);
+  const ticks = equalTicks([[a, h], [h, c]], 10);
+  assert.deepEqual(ticks, ['M80,75L80,85', 'M115,40L125,40']);
+  assert.deepEqual(equalTicks([[a, h], [h, [120, .001]]]), ['M0 0', 'M0 0']);
+  assert.deepEqual(equalTicks([[a, a], [c, c]]), ['M0 0', 'M0 0']);
+  assert.deepEqual(equalTicks([[a, h], [h, c]], 10), ticks);
+  assert.throws(()=>equalTicks([[a, h]]), /two segments/);
+  assert.throws(()=>rightAngle([NaN, 0], h, c), /coordinates/);
+  assert.throws(()=>rightAngle(a, h, c, -1), /positive/);
+});
 
 test('camera reaches its framing target and returns home regardless of seek order', () => {
   const box = [600, 250, 400, 300];

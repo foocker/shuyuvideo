@@ -13,18 +13,20 @@ description: 设计数语教学动画的对象动作、镜头运动与场景转�
 
 | 需求 | 入口 |
 | --- | --- |
+| 按旁白逐笔作图，跟随笔尖，标记直角与等长关系，退淡辅助线 | [分层作图](references/visual-explanation.md#按旁白分层作图)，源码 `runtime/construction.js` |
 | 对象动作的准备、运动、接触、停稳与读取时间 | [动作规范](references/principles.md) |
 | 公式逐项揭示、分组归并、物体与曲线联动，以及引擎选择 | [动画与公式一起讲解](references/formula-explanation.md)（制作指引，非新增运行时） |
 | 推近、拉远、平移、局部聚焦再回到全景 | [镜头 API](references/camera.md)，源码 `runtime/camera.js` |
 | 硬切、交叉淡化、对象延续、推入切换 | [转场 API](references/transitions.md)，源码 `runtime/transitions.js` |
 | 沿曲线行走、连续转向、按路程同步脚步 | [连续行走路径](references/travel.md)，源码 `runtime/travel.js` |
+| 选择 2D、Manim、Three.js 或 Blender，安排白模、相机、材质和参考片 | [图形与三维制作](references/graphics-pipeline.md) |
 | 路径、对象衔接和倒序取样检查 | [动作检查](references/checks.md)，实现位于 `checks/` |
 
-`shuyu.ps1 prepare <项目>`将运行时打包到作品的`assets/lib/`：`camera.js`提供`ShuyuCamera`，`transitions.js`提供`ShuyuTransitions`和`ShuyuMotionChecks`，`travel.js`提供`ShuyuTravel`。作品使用包内资源，源码只在本模块维护。
+`shuyu.ps1 prepare <项目>`将运行时打包到作品的`assets/lib/`：`camera.js`提供`ShuyuCamera`，`transitions.js`提供`ShuyuTransitions`和`ShuyuMotionChecks`，`travel.js`提供`ShuyuTravel`，`construction.js`提供`ShuyuConstruction`。作品使用包内资源，源码只在本模块维护。
 
 ## 设计动作
 
-阅读 [动作规范](references/principles.md)。先明确主动作、接触点和必须保持的数学关系，再决定准备、运动、接触、停稳及读取时间。只选能解决当前问题的动画原则，不固定阶段比例，不强制每个对象弹跳或变形。
+需要在实现前减少镜头歧义时，按 [镜头动作脚本](references/action-script.md) 简要记下表达意图、可见变化、时序和验收证据，只为实际风险展开细节。随后阅读 [动作规范](references/principles.md)。先明确主动作、接触点和必须保持的数学关系，再决定准备、运动、接触、停稳及读取时间。只选能解决当前问题的动画原则，不固定阶段比例，不强制每个对象弹跳或变形。
 
 - Ω、装饰和相机可以适度夸张；表示长度、面积、角度、连接关系的对象应保持所讲关系。
 - 画面由绝对时间和显式输入决定；随机拖动、倒序取帧应得到相同状态。

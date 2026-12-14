@@ -9,6 +9,7 @@
 - [art-motion 研究资料快照](../studies/references/art-motion/README.md) 保存实际引用的拆解、运动和声音方法及源码片段。它们是研究依据，尚未作为运行引擎接入；其风格库不自动替代数语的视觉身份。
 - [完整作品研究](../studies/README.md) 在本机保存案例、原视频、字幕、抽帧和来源记录，不随 Git 分发。[创作指引](../studies/production-guide.md) 把研究方法接到新片简报和分镜；本地指引存在时，Astra 新任务保存其快照。
 - [动作、镜头与转场](../motion/SKILL.md) 统一设计规范、运行时、SVG 路径审查、独立 GSAP 取帧与倒序重访；素材来源及分镜覆盖归入 [公共验证](VALIDATION.md)。[台阶案例](../examples/staircase/REVIEW.md) 记录实际验证和几何修正，出处与许可见 [来源说明](../motion/SOURCE.md)。
+- [图形与三维制作](../motion/references/graphics-pipeline.md) 按镜头解释任务选择 2D、Manim、Three.js 或评估 Blender，也规定白模、参考视频、素材积累与离线接入边界。Blender 当前是按镜头评估的候选能力，不是已经接入的公共渲染器。
 
 ## 六类积累
 

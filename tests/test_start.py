@@ -49,7 +49,7 @@ class StartTests(unittest.TestCase):
     def test_explainer_defaults_and_independent_choices(self):
         a = start.start_film('lecture', 'explainer')
         self.assertEqual((a['omega'], a['manim'], a['narration'], a['captions']),
-                         ('on', 'auto', 'voiceover', 'on'))
+                         ('off', 'auto', 'voiceover', 'on'))
         b = start.start_film('voice-only', 'explainer', omega='off', manim='selected', captions='off')
         self.assertEqual((b['mode'], b['omega'], b['manim'], b['captions']),
                          ('explainer', 'off', 'selected', 'off'))
@@ -106,17 +106,35 @@ class StartTests(unittest.TestCase):
                 start.start_film('invalid', **kwargs)
         self.assertFalse((self.root / 'films').exists())
 
-    def test_interactive_choice_and_noninteractive_requirement(self):
+    def test_interactive_choice_and_noninteractive_default(self):
         with patch('sys.stdin.isatty', return_value=True), patch('builtins.input', return_value='2'), \
                 contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(start.main(['interactive']), 0)
         self.assertIn('mode: story-animation', self.brief('interactive'))
         self.assertIn('narration: "off"', self.brief('interactive'))
-        with patch('sys.stdin.isatty', return_value=False), contextlib.redirect_stderr(io.StringIO()), \
-                self.assertRaises(SystemExit) as failure:
-            start.main(['no-selection'])
-        self.assertEqual(failure.exception.code, 2)
-        self.assertFalse((self.root / 'films/no-selection').exists())
+        with patch('sys.stdin.isatty', return_value=False), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(start.main(['default-film']), 0)
+            self.assertEqual(start.main(['opt-in', '--omega', 'on']), 0)
+        with patch('sys.stdin.isatty', return_value=True), patch('builtins.input', return_value=''), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(start.main(['enter']), 0)
+        for project in ('default-film', 'enter'):
+            for option in ('mode: explainer', 'omega: "off"', 'narration: "voiceover"', 'captions: "on"'):
+                self.assertIn(option, self.brief(project))
+            folder = self.root / 'films' / project
+            self.assertTrue((folder / 'SCRIPT.md').is_file())
+            direction = (folder / 'DIRECTION.md').read_text(encoding='utf-8')
+            self.assertNotIn('Omega', direction)
+            self.assertIn('旁白与动画', direction)
+        self.assertIn('omega: "on"', self.brief('opt-in'))
+        self.assertIn('Omega', (self.root / 'films/opt-in/DIRECTION.md').read_text(encoding='utf-8'))
+
+    def test_silent_explainer_has_no_speech_tasks(self):
+        start.start_film('silent', narration='off')
+        folder = self.root / 'films/silent'
+        self.assertFalse((folder / 'SCRIPT.md').exists())
+        self.assertNotIn('实测词时间', (folder / 'DIRECTION.md').read_text(encoding='utf-8'))
+        self.assertIn('captions: "off"', self.brief('silent'))
 
     def test_cli_forwards_explicit_narration_without_changing_story_defaults(self):
         with contextlib.redirect_stdout(io.StringIO()):

@@ -1,91 +1,183 @@
 import * as THREE from 'three';
 import '../../motion/runtime/band.js';
-const {point,boundary}=globalThis.ShuyuBand;
-const $=id=>document.getElementById(id);
-const renderer=new THREE.WebGLRenderer({antialias:true,canvas:$('view'),alpha:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-const scene=new THREE.Scene(), cam=new THREE.OrthographicCamera(-4,4,2,-2,.1,100);
-cam.position.set(0,4.8,8);cam.lookAt(0,0,0);
-scene.add(new THREE.HemisphereLight(0xfff9e9,0xcce8ef,2.1));
-const key=new THREE.DirectionalLight(0xfff9eb,2.1);key.position.set(-3,6,3);scene.add(key);
-function line(group,color,count,opacity=1){
-  const g=new THREE.BufferGeometry();
-  g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(3*count),3));
-  const obj=new THREE.Line(g,new THREE.LineBasicMaterial({color,transparent:opacity<1,opacity}));
-  obj.frustumCulled=false;group.add(obj);
-  return (at,n=count)=>{
-    for(let i=0;i<n;i++)g.attributes.position.setXYZ(i,...at(i));
-    g.attributes.position.needsUpdate=true;
-    g.setDrawRange(0,n)
-  }
-}
-const N=160,M=10;
-function model(twisted){
-  const group=new THREE.Group();scene.add(group);
-  group.position.x=twisted?1.92:-1.92;
-  const geo=new THREE.PlaneGeometry(1,1,N,M);
-  const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x74bdb0,roughness:.65,
-    side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:2}));
-  mesh.frustumCulled=false;group.add(mesh);
-  const across=Array.from({length:41},(_,i)=>line(group,i===0||i===40?0xad482b:0x104e4b,M+1,i%40?.38:1));
-  const along=Array.from({length:M+1},(_,j)=>line(group,0x153d3e,N+1,j%M?.34:1));
-  const seam=line(group,0x123931,M+1);
-  const markers=[0,1].map(i=>{
-    const m=new THREE.Mesh(new THREE.SphereGeometry(.062,24,16),new THREE.MeshStandardMaterial({color:i?0x173b44:0xf9b831}));
-    group.add(m);return m
-  });
-  const dot=new THREE.Mesh(new THREE.SphereGeometry(.077,32,16),new THREE.MeshStandardMaterial({color:0xff4d14}));
-  group.add(dot);
-  const track=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({color:0xd3491e}));
-  group.add(track);
-  const other=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(
-    Array.from({length:N+1},(_,i)=>new THREE.Vector3(...point(i/N,-1,1,0)))),N,.015,6,false),
-    new THREE.MeshBasicMaterial({color:0x175497}));
-  group.add(other);
-  let last=-1;
-  return (bend,twist,travel,angle)=>{
-    const pos=(i,j)=>point(i/N,1-2*j/M,bend,twisted?twist:0);
-    group.rotation.y=angle;
-    const scale=.51+.53*bend;
-    group.scale.setScalar(scale);
-    for(let j=0;j<=M;j++)for(let i=0;i<=N;i++)geo.attributes.position.setXYZ(j*(N+1)+i,...pos(i,j));
-    geo.attributes.position.needsUpdate=true;
-    geo.computeVertexNormals();
-    along.forEach((set,j)=>set(i=>pos(i,j)));
-    across.forEach((set,i)=>set(j=>pos(i*4,j)));
-    seam(j=>pos(0,j));
-    markers.forEach((m,i)=>{m.position.set(...pos(i*N,0));m.visible=travel<=0});
-    dot.visible=travel>0;
-    other.visible=!twisted&&travel>1;
-    other.geometry.setDrawRange(0,Math.max(0,Math.floor((travel-1)*N))*36);
-    const length=twisted?travel:Math.min(1,travel);
-    dot.position.set(...boundary(length,twisted));
-    const n=Math.floor(length*N);
-    track.visible=n>0;
-    if(n!==last&&n>0){
-      const curve=new THREE.CatmullRomCurve3(Array.from({length:n+1},(_,i)=>new THREE.Vector3(...boundary(i/N,twisted))));
-      track.geometry.dispose();
-      track.geometry=new THREE.TubeGeometry(curve,n,.015,6,false);
+
+const {point, boundary, comparison, stops} = globalThis.ShuyuBand;
+const $ = id => document.getElementById(id);
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({antialias:true, canvas:view, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-4,4,2,-2,.1,100);
+cam.position.set(0,5.6,8);
+cam.lookAt(0,0,0);
+cam.updateMatrixWorld();
+scene.add(new THREE.HemisphereLight(0xfff9ee,0xb3dee6,1.8));
+const key = new THREE.DirectionalLight(0xfff6df,2.3);
+key.position.set(-3,6,3);
+scene.add(key);
+
+const N = 160, M = 10;
+// All grid lines use the surface positions, including while the seam closes.
+function strip(group, twisted) {
+  const geo = new THREE.PlaneGeometry(1,1,N,M);
+  const mesh = new THREE.Mesh(geo,new THREE.MeshStandardMaterial({
+    color:0x6cb5a6, roughness:.74, side:THREE.DoubleSide,
+    polygonOffset:true, polygonOffsetFactor:2, polygonOffsetUnits:2
+  }));
+  mesh.frustumCulled = false;
+  group.add(mesh);
+  const grid = [], edges = [], ends = [];
+  for (let j=0; j<=M; j++) {
+    for (let i=0; i<=N; i++) {
+      const k = j*(N+1)+i;
+      if (i<N) (j%M ? grid : edges).push(k,k+1);
+      if (j<M && i%4===0) (i%N ? grid : ends).push(k,k+N+1);
     }
-    last=n
   }
+  for (const [indices,color,opacity] of [[grid,0x0e514c,.35],[edges,0x133f42,1],[ends,0x8d5721,1]]) {
+    const lines = new THREE.BufferGeometry();
+    lines.setAttribute('position',geo.attributes.position);
+    lines.setIndex(indices);
+    const obj = new THREE.LineSegments(lines,new THREE.LineBasicMaterial({color,transparent:opacity<1,opacity}));
+    obj.frustumCulled = false;
+    group.add(obj);
+  }
+  let previousBend, previousTwist;
+  return (bend, twist) => {
+    if (!twisted) twist = 0;
+    if (bend===previousBend && twist===previousTwist) return;
+    previousBend = bend;
+    previousTwist = twist;
+    for (let j=0; j<=M; j++) {
+      for (let i=0; i<=N; i++) {
+        geo.attributes.position.setXYZ(j*(N+1)+i,...point(i/N,1-2*j/M,bend,twist));
+      }
+    }
+    geo.attributes.position.needsUpdate = true;
+    geo.computeVertexNormals();
+  };
 }
-const models=[model(false),model(true)];
-let start=performance.now(),t=0,playing=true,yaw=0,drag;
-const smooth=u=>(u=Math.min(1,Math.max(0,u)),u*u*(3-2*u));
-function draw(){
-  const bend=smooth((t-2.55)/3),twist=smooth((t-.6)/1.75),travel=2*smooth((t-6.4)/7.8);
-  models.forEach(m=>m(bend,twist,travel,yaw+.26*bend+.53*travel));
-  $('time').value=t;
-  $('label').textContent=t<.6?'两条纸带，先看两端的圆点':t<2.55?'右边只扭半圈':t<5.55?'让两条短边重合':t<6.4?'从接缝出发，沿着边走':t<10.3?'沿同一条边走一圈':t<14.2?'左边回到起点，右边还在走':'左边两条边界，右边一条';
-  renderer.render(scene,cam)
+
+// Parameterize the tube by laps, not arc length. A half-twist has a longer
+// outer edge, so uniform arc length would pull the trail away from its dot.
+function trail(group, laps, at, color) {
+  class Edge extends THREE.Curve {
+    getUtoTmapping(u) { return u; }
+    getPoint(t, target=new THREE.Vector3()) { return target.set(...at(t*laps)); }
+  }
+  const sides = 8, samples = 2*N;
+  const geo = new THREE.TubeGeometry(new Edge(),samples*laps,.019,sides,true);
+  const track = new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color}));
+  group.add(track);
+  return distance => geo.setDrawRange(0,Math.floor(distance*samples)*sides*6);
 }
-function fit(){const w=$('view').clientWidth;renderer.setSize(w,w/2,false);draw()}
-function tick(now){if(playing){t=Math.min(16,(now-start)/1000);draw();if(t===16)toggle(false)}requestAnimationFrame(tick)}
-function toggle(run){playing=run;start=performance.now()-t*1000;$('play').textContent=run?'暂停':t===16?'重播':'继续'}
-$('time').oninput=e=>{t=+e.target.value;toggle(false);draw()};
-$('play').onclick=()=>{if(t===16)t=0;toggle(!playing)};
-$('view').onpointerdown=e=>{drag=e.clientX;$('view').setPointerCapture(e.pointerId)};
-$('view').onpointermove=e=>{if(drag!=null){yaw+=(e.clientX-drag)*.012;drag=e.clientX;draw()}};
-$('view').onlostpointercapture=()=>drag=null;
-window.onresize=fit;fit();start=performance.now();requestAnimationFrame(tick);
+
+function model(twisted) {
+  const group = new THREE.Group();
+  scene.add(group);
+  const update = strip(group,twisted);
+  const trace = trail(group,twisted?2:1,d=>boundary(d,twisted),0xd84020);
+  const other = twisted ? null : trail(group,1,u=>point(u,-1,1,0),0x205baa);
+  const markers = $(twisted?'twisted':'plain');
+  const pos = new THREE.Vector3();
+  function mark(selector, xyz) {
+    const el = markers.querySelector(selector);
+    el.hidden = !xyz;
+    if (!xyz) return;
+    pos.set(...xyz).applyMatrix4(group.matrixWorld).project(cam);
+    el.style.left = (1+pos.x)*50+'%';
+    el.style.top = (1-pos.y)*50+'%';
+  }
+  return (state, yaw, stacked) => {
+    const {bend,twist} = state;
+    const d = twisted ? state.twisted : state.plain;
+    const side = twisted ? 1 : -1;
+    if (stacked) {
+      const offset = -side*1.64-.11;
+      group.position.set(0,8,-5.6).normalize().multiplyScalar(offset);
+    } else group.position.set(2*side,0,0);
+    group.rotation.y = yaw;
+    group.scale.setScalar(.53+.79*bend**2.2);
+    group.updateMatrixWorld();
+    update(bend,twist);
+    trace(d);
+    if (other) other(state.other);
+    mark('.origin',point(0,1,bend,twisted?twist:0));
+    mark('.end',bend<1 && point(1,1,bend,twisted?twist:0));
+    mark('.dot',bend===1 && boundary(d,twisted));
+    if (other) mark('.blue',state.other>0 && state.other<1 && point(state.other,-1,1,0));
+  };
+}
+
+const models = [model(false),model(true)];
+let start, raf, t=0, playing=false, yaw=0, drag, stacked;
+const beats = [
+  [0,'看住纸带两端的标记'],
+  [.6,'第二条纸带扭半圈'],
+  [2.55,'把两端粘起来'],
+  [stops.joined,'沿边走一圈，谁能回到金环？'],
+  [stops.first,'只有普通纸带的红点回来了'],
+  [stops.resume,'莫比乌斯带的红点继续走'],
+  [stops.second,'同样的纸带，两条边界变成了一条']
+];
+function draw() {
+  const state = comparison(t);
+  models.forEach(m=>m(state,yaw,stacked));
+  $('time').value = t;
+  $('label').textContent = beats.filter(([at])=>t>=at).at(-1)[1];
+  const lap = t>=stops.first && t<stops.resume, done = t>=stops.second;
+  $('plain-note').textContent = done ? '两条边界' : lap ? '回到起点' : t>=stops.resume ? '蓝色是另一条边' : '直接粘合';
+  $('twisted-note').textContent = done ? '一条边界' : lap ? '到达接缝另一端' : t>=stops.resume ? '沿原来的边继续' : '扭半圈再粘合';
+  renderer.render(scene,cam);
+}
+function fit() {
+  const w = view.clientWidth, h = view.clientHeight;
+  stacked = h>w;
+  cam.right = stacked ? 2 : 4;
+  cam.left = -cam.right;
+  cam.top = cam.right*h/w;
+  cam.bottom = -cam.top;
+  cam.updateProjectionMatrix();
+  renderer.setSize(w,h,false);
+  draw();
+}
+function tick(now) {
+  if (!playing) return;
+  t = Math.min(stops.end,Math.max(0,(now-start)/1000));
+  draw();
+  if (t===stops.end) toggle(false);
+  else raf = requestAnimationFrame(tick);
+}
+function toggle(run) {
+  cancelAnimationFrame(raf);
+  playing = run;
+  if (run) {
+    start = performance.now()-t*1000;
+    raf = requestAnimationFrame(tick);
+  }
+  $('play').textContent = run ? '暂停' : t===stops.end ? '重播' : '继续';
+}
+$('time').max = stops.end;
+$('time').oninput = e=>{t=+e.target.value;toggle(false);draw()};
+$('play').onclick = ()=>{
+  if (t===stops.end) {t=0;yaw=0}
+  toggle(!playing);
+};
+for (const button of document.querySelectorAll('[data-stop]')) {
+  button.onclick = ()=>{
+    t = stops[button.dataset.stop];
+    yaw = 0;
+    toggle(false);
+    draw();
+  };
+}
+view.onpointerdown = e=>{drag=e.clientX;view.setPointerCapture(e.pointerId)};
+view.onpointermove = e=>{
+  if (drag==null) return;
+  yaw += (e.clientX-drag)*.012;
+  drag = e.clientX;
+  draw();
+};
+view.onlostpointercapture = ()=>drag=null;
+window.onresize = fit;
+fit();
+toggle(true);

@@ -5,10 +5,11 @@
 首次使用看 [安装与命令](docs/SETUP.md)；制作前看 [能力选择](docs/PRODUCTION-OPTIONS.md) 和 [口播稿](docs/NARRATION.md)；引擎分工看 [架构](docs/ARCHITECTURE.md)，交付要求统一在 [验证](docs/VALIDATION.md#交付核对)。
 
 ```powershell
+.\shuyu.ps1 start geometry-explainer --mode explainer
 .\shuyu.ps1 start geometry-adventure --mode story-animation --title "几何奇遇"
 ```
 
-命令创建本地简报与因果分镜模板，创作方法见 [无讲解剧情动画](writing/references/story-animation.md)。交互终端执行 `shuyu start <作品>` 可在开始时选择两种模式；原有作品继续按已确认的方式制作。
+新讲解片默认由动画与旁白共同推进，保留字幕，正文 Ω 默认关闭，可用 `--omega on` 启用。省略 `--mode` 时，交互回车和非交互调用都选讲解片。旧作品沿用原简报。参见[解释设计](writing/references/editing.md)、[动画推理](motion/references/visual-explanation.md)和[无讲解剧情动画](writing/references/story-animation.md)。
 
 每部新制作或修改的影片固定交付 **视频 MP4 + 封面 JPG**。封面采用一个视觉主体、一句短钩子，随作品独立设计；已有成片可单独补图，无需重新渲染。
 
