@@ -12,6 +12,8 @@ FILES = {
     'lib/stage.js': REPO / 'character/omega/stage.js',
     'lib/camera.js': REPO / 'motion/runtime/camera.js',
     'lib/travel.js': REPO / 'motion/runtime/travel.js',
+    'lib/orbit.js': REPO / 'motion/runtime/orbit.js',
+    'lib/band.js': REPO / 'motion/runtime/band.js',
     'lib/tex.js': REPO / 'style/adapters/tex.js',
     'lib/sanlian.js': REPO / 'brand/lib/sanlian.js',
     'style/tokens.css': REPO / 'style/tokens.css',

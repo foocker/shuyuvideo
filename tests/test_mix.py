@@ -127,6 +127,30 @@ class MixingIntegrationTests(unittest.TestCase):
         self.assertFalse(voice.any())
         np.testing.assert_allclose(final, voice + effects, atol=2 / 32768)
 
+    def test_remix_keeps_video_stream_and_existing_mix(self):
+        sys.path[:0] = [str(ROOT/'scripts'), str(ROOT/'cover')]
+        import remix
+        from audio_state import file_hash
+        t = np.arange(4 * mix.SR) / mix.SR
+        for name, hz in [('bed.wav', 440), ('variant.wav', 660)]:
+            sf.write(self.audio / name, .1 * np.sin(2 * np.pi * hz * t), mix.SR)
+        self.assertEqual(self.run_mix().returncode, 0)
+        movie = self.film / 'film.mp4'
+        (self.film / 'index.html').write_text(
+            '<div data-composition-id="main" data-duration="4" data-width="160" data-height="90"></div>')
+        subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=s=160x90:r=30:d=4',
+                        '-i', str(self.audio/'final-mix.wav'), '-c:v', 'libx264', '-c:a', 'aac', str(movie)],
+                       check=True)
+        expected = file_hash(movie)
+        delivery = dict(video={'sha256': expected}, measurements={'introSeconds': 0, 'fps': 30})
+        with patch.object(remix, 'paths', return_value={'source': self.film, 'movie': movie}), \
+             patch.object(remix, 'check_delivery', return_value=delivery):
+            result = remix.remix('test', self.audio/'variant.wav', .5)
+        self.assertEqual(file_hash(movie), expected)
+        self.assertNotEqual(file_hash(result), expected)
+        self.assertEqual(remix.video_hash(movie), remix.video_hash(result))
+        validate_mix_state(self.film)
+
     def test_shot_clock_and_music_need_no_narration_config_or_tts_cache(self):
         (self.film / 'narration.json').unlink()
         t = np.arange(4 * mix.SR) / mix.SR

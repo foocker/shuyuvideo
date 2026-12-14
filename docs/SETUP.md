@@ -96,6 +96,17 @@ uv sync
 
 ## 增量构建与版本保留
 
+查看镜头与事件时，`timeline` 默认按顺序列出镜头。加 `--json` 可读取合成内的秒数、配音、字幕、角色和音效事件。它优先使用已有的帧分镜 `timeline.json`，再依次尝试 `scene-timings.json`、`shots.json` 和根 HTML 中的合成片段。没有分镜的作品按整段显示。声轨偏移取自根合成，时钟不包含外拼品牌片头。此命令只读现有时间，改稿后仍需刷新各片的配音与分镜。
+
+```powershell
+.\shuyu.ps1 timeline <项目>
+.\shuyu.ps1 timeline <项目> --json
+.\shuyu.ps1 draft <项目> --scene 02 --pad 0.5
+.\shuyu.ps1 remix <项目> <本地音乐文件> --gain 0.08
+```
+
+`--scene` 优先按镜头 ID，其次按从 1 开始的序号查找。`--pad` 在两侧加上指定秒数，范围不超过合成边界。换音乐前核对素材授权。确认过的成片要先通过交付检查，源码需具备带输入摘要的混音报告。`remix` 重建配音和音效的混合，替换音乐并复制原视频流。它保留声轨起点之前的音频，校验画面码流、时长和响度后将完整候选片与报告放在 `renders/versions/music-*/`。原交付和源音轨不动。增益为线性倍数，省略时沿用原配置。长音乐按正文裁切，末尾淡出一秒，短音乐播放结束后不会自动循环。
+
 ```powershell
 .\shuyu.ps1 status <项目>
 .\shuyu.ps1 prepare <项目> --verify

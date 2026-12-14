@@ -122,7 +122,7 @@ def place_effects(film, cues, effects):
     return placed
 
 
-def build_mix(film, out, report):
+def build_mix(film, out, report, *, music=None, music_gain=None):
     inputs = input_state(film)
     timings = json.loads((film / 'voice-timings.json').read_text(encoding='utf-8'))
     cues_path = film / 'sound-cues.json'
@@ -144,12 +144,22 @@ def build_mix(film, out, report):
     placed = place_effects(film, cues, effects)
 
     bed = np.zeros_like(voice)
-    bed_path = film / 'assets/audio/bed.wav'
+    bed_path = music if music is not None else film / 'assets/audio/bed.wav'
+    if music is not None:
+        inputs.pop('assets/audio/bed.wav', None)
+        inputs['replacementMusic'] = file_hash(bed_path)
     if bed_path.exists():
         data = decode(bed_path, 2)[:count]
         config_path = film / 'narration.json'
         config = json.loads(config_path.read_text(encoding='utf-8')) if config_path.exists() else {}
-        place(bed, data * float(config.get('bedGain', 0.14)), 0)
+        volume = float(config.get('bedGain', 0.14)) if music_gain is None else music_gain
+        if music is not None:
+            fade = min(len(data), SR)
+            if not fade:
+                raise ValueError('Empty music track')
+            data[-fade:] *= np.linspace(1, 0, fade)[:, None]
+            report.update(musicGain=volume, musicSeconds=len(data)/SR)
+        place(bed, data * volume, 0)
 
     raw = voice + effects + bed
     if not np.isfinite(raw).all():

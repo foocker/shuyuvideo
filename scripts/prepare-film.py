@@ -25,6 +25,8 @@ def prepare_libraries(assets):
             # KaTeX_Main is shipped below. HyperFrames otherwise resolves the
             # unused Times fallback to remote EB Garamond and can stall offline.
             css = source.read_text(encoding='utf-8')
+            # Only WOFF2 is shipped in the offline bundle.
+            css = re.sub(r',url\(fonts/[^)]+\.(?:woff|ttf)\) format\("(?:woff|truetype)"\)', '', css)
             write_if_changed(dest, css.replace('KaTeX_Main,Times New Roman,serif', 'KaTeX_Main,serif'))
         else:
             copy_if_changed(source, dest)

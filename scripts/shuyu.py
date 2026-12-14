@@ -92,7 +92,8 @@ def main(argv=None):
         return subprocess.call([str(target), '-X', 'utf8', str(Path(__file__).resolve()), *argv], cwd=ROOT)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', choices=['setup', 'start', 'list', 'layout', 'doctor', 'test', 'math', 'writing', 'listen', 'cover', 'deliver', 'publish', 'validate',
-                                         'prepare', 'draft', 'render', 'check', 'snapshot', 'preview', 'status', 'exec'])
+                                         'prepare', 'draft', 'render', 'check', 'snapshot', 'preview', 'status',
+                                         'timeline', 'remix', 'exec'])
     parser.add_argument('args', nargs=argparse.REMAINDER)
     opts = parser.parse_args(argv)
     args = opts.args
@@ -108,6 +109,26 @@ def main(argv=None):
         report = inspect_project(args[0])
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return int(bool(report['errors']))
+    if opts.command == 'timeline':
+        import film_clock
+        options = argparse.ArgumentParser(prog='shuyu timeline')
+        options.add_argument('project')
+        options.add_argument('--json', action='store_true')
+        params = options.parse_args(args)
+        record = project_config(params.project)
+        folder = (output_dir(params.project) if record.get('build') else inside(record['source']))
+        clock = film_clock.resolve(folder)
+        if params.json:
+            print(json.dumps(clock, ensure_ascii=False, indent=2))
+        else:
+            for shot in clock['shots']:
+                print(f"{shot['index']:02}  {shot['start']:8.3f}–{shot['end']:8.3f}  "
+                      f"{shot['id']}  {shot.get('action', shot.get('subject', ''))}")
+        return 0
+    if opts.command == 'remix':
+        sys.path[:0] = [str(ROOT / 'sound'), str(ROOT / 'cover')]
+        from remix import main as remix_main
+        return remix_main(args)
     if opts.command in ('list', 'layout'):
         report = layout_report() if opts.command == 'layout' else [
             {'id': key, **value, 'output': str(output_dir(key).relative_to(ROOT))}
@@ -175,9 +196,18 @@ def draft(project, directory, command, extra):
     sys.path.insert(0, str(ROOT / 'scripts/validation'))
     from render_check import composition, expects_audio
     parser = argparse.ArgumentParser(prog=f'shuyu draft {project}')
-    parser.add_argument('--range', metavar='START:END', help='Body time in seconds, e.g. 12.5:17')
+    part = parser.add_mutually_exclusive_group()
+    part.add_argument('--range', metavar='START:END', help='Body time in seconds, e.g. 12.5:17')
+    part.add_argument('--scene', help='Shot ID or one-based index from shuyu timeline')
+    parser.add_argument('--pad', type=float, default=0, help='Context in seconds around the shot')
     parser.add_argument('--fps', type=int, choices=(24, 25, 30, 60), default=24)
     opts = parser.parse_args(extra)
+    if opts.scene is not None:
+        import film_clock
+        a, b = film_clock.select(film_clock.resolve(directory), opts.scene, opts.pad)
+        opts.range = f'{a}:{b}'
+    elif opts.pad:
+        parser.error('--pad requires --scene')
     _, _, duration = composition(directory)
     options = ['--quality', 'draft', '--fps', str(opts.fps)]
     label = 'full'
@@ -309,6 +339,6 @@ if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
     try:
         raise SystemExit(main())
-    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+    except (ValueError, OSError, RuntimeError, subprocess.CalledProcessError) as exc:
         print(str(exc), file=sys.stderr)
         raise SystemExit(1)

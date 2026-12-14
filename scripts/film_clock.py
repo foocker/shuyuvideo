@@ -1,0 +1,126 @@
+"""Resolve picture, narration, captions, guide and sound on the root composition clock."""
+from html.parser import HTMLParser
+import json
+import math
+from pathlib import Path
+from validation.render_check import composition
+from validation.validate import timeline as validate_timeline
+
+
+class Layers(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.starts = {}
+        self.picture = []
+
+    def handle_starttag(self, tag, pairs):
+        a = dict(pairs)
+        if tag == 'audio' and (a.get('src') or '').endswith('final-mix.wav'):
+            self.starts['mix'] = float(a.get('data-start', 0))
+        if not a.get('data-composition-src'):
+            return
+        name = a.get('data-composition-id') or Path(a['data-composition-src']).stem
+        start = float(a.get('data-start', 0))
+        if name in ('guide', 'captions') or a.get('data-track-kind') == 'captions':
+            self.starts['captions' if a.get('data-track-kind') == 'captions' else name] = start
+        elif a.get('data-duration'):
+            self.picture.append({'id': name, 'start': start, 'duration': float(a['data-duration'])})
+
+
+def read(folder, name, default):
+    path = folder / (name + '.json')
+    return json.loads(path.read_text(encoding='utf-8-sig')) if path.is_file() else default
+
+
+def number(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError(f'Invalid time: {value}')
+    return value
+
+
+def resolve(folder):
+    layers = Layers()
+    if (folder / 'index.html').is_file():
+        layers.feed((folder / 'index.html').read_text(encoding='utf-8'))
+    _, fps, duration = composition(folder)
+    plan = read(folder, 'timeline', None)
+    voice = read(folder, 'voice-timings', {})
+    if plan is not None:
+        # IDs are checked here for timing only. Asset provenance has its own validator.
+        errors, _ = validate_timeline(plan)
+        errors = [error for error in errors if not error.endswith('supply --assets to verify referenced asset IDs')]
+        if errors:
+            raise ValueError('timeline.json: ' + ' / '.join(errors))
+        source = 'timeline.json'
+        fps = plan['fps']
+        total = plan['durationFrames'] / fps
+        if duration and abs(total - duration) > max(.04, 1/fps):
+            raise ValueError('Timeline length differs from root composition')
+        duration = duration or total
+        shots = [dict(id=r['id'], start=r['startFrame']/fps, end=r['endFrame']/fps,
+                      subject=r['subject'], action=r['action']) for r in plan['shots']]
+    else:
+        source, rows = 'index.html', layers.picture
+        for name in ('scene-timings', 'shots'):
+            data = read(folder, name, [])
+            if data:
+                source, rows = name + '.json', data
+                break
+        shots = []
+        for row in rows:
+            start = number(row['start'])
+            end = number(row['end']) if 'end' in row else start + number(row['duration'])
+            shots.append(dict(id=row['id'], start=start, end=end, subject=row.get('title', row['id'])))
+        duration = duration or voice.get('duration') or max((s['end'] for s in shots), default=0)
+        if not shots and duration:
+            shots = [dict(id='main', start=0, end=duration)]
+    if not shots or number(duration) <= 0:
+        raise ValueError('Missing shot timings and composition duration')
+    shots.sort(key=lambda r: r['start'])
+    ids = set()
+    for i, shot in enumerate(shots, 1):
+        if not (0 <= shot['start'] < shot['end'] <= duration + .04) or shot['id'] in ids:
+            raise ValueError(f"Duplicate or out-of-bounds shot: {shot['id']}")
+        ids.add(shot['id'])
+        shot.update(index=i, end=min(duration, shot['end']))
+    offset = layers.starts.get('mix', 0)
+    tracks = {}
+    def track(name, rows, shift, start, end=None):
+        events = []
+        for row in rows:
+            t = number(start(row)) + shift
+            e = number(end(row)) + shift if end else t
+            if not math.isfinite(t) or e < t:
+                raise ValueError(f'Invalid {name} event interval')
+            events.append({**{k: row[k] for k in ('id','text','action','sfx','on') if k in row},
+                           'start': round(t, 6), 'end': round(e, 6)})
+        tracks[name] = events
+    anchors = read(folder, 'anchors.resolved', {})
+    def cue_time(row):
+        if 'anchor' not in row:
+            return row['time']
+        if row['anchor'] not in anchors:
+            raise ValueError(f"Unresolved sound anchor: {row['anchor']}")
+        return anchors[row['anchor']] + row.get('offset', 0)
+    for name, rows, shift in [('voice', voice.get('lines', []), offset),
+                               ('captions', read(folder, 'captions', []), layers.starts.get('captions', offset))]:
+        track(name, rows, shift, lambda r:r['start'], lambda r:r['end'])
+    track('guide', read(folder, 'guide-cues', []), layers.starts.get('guide', offset), lambda r:r['at'])
+    track('sound', read(folder, 'sound-cues', []), offset, cue_time)
+    for shot in shots:
+        shot['events'] = {name: [i for i,e in enumerate(rows) if e['start'] < shot['end'] and
+                                 (e['end'] > shot['start'] or e['start'] >= shot['start'])]
+                          for name, rows in tracks.items()}
+    return dict(schema='shuyu-clock/v1', source=source, duration=duration, fps=fps, mixOffset=offset,
+                shots=shots, tracks=tracks)
+
+
+def select(clock, scene, padding=0):
+    if number(padding) < 0:
+        raise ValueError('Padding must be nonnegative')
+    match = next((row for row in clock['shots'] if row['id'] == scene), None)
+    if match is None and scene.isdecimal() and 1 <= int(scene) <= len(clock['shots']):
+        match = clock['shots'][int(scene)-1]
+    if match is None:
+        raise ValueError(f'Unknown scene {scene}. Run shuyu timeline <project> to list scenes')
+    return max(0, match['start'] - padding), min(clock['duration'], match['end'] + padding)
