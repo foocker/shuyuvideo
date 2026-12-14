@@ -1,6 +1,5 @@
 from pathlib import Path
 import json
-import shutil
 import sys
 import tempfile
 import unittest
@@ -77,6 +76,20 @@ class RenderCheckTests(unittest.TestCase):
         errors, _ = self.run_check(size=(1920, 1080))
         self.assertIn('resolution', errors[0])
 
+    def test_root_clock_frame_rate_and_optional_intro(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(
+                render_check, 'probe', return_value=self.probe(audio=False)):
+            project = Path(tmp)
+            (project / 'index.html').write_text(
+                "<main data-width='1440' data-fps='60' data-height='1080' "
+                "data-composition-id='film' data-duration='7'></main>")
+            errors, _ = render_check.check('test.mp4', project)
+            self.assertIn('frame rate', errors[0])
+            self.assertIn('video duration', errors[1])
+            errors, info = render_check.check('test.mp4', project, intro_seconds=3, expected_fps=30)
+            self.assertFalse(errors)
+            self.assertEqual(info['expectedDuration'], 10)
+
     def test_missing_soundtrack_and_drift_fail(self):
         errors, _ = self.run_check(project_files=['assets/audio/final-mix.wav'], audio=False)
         self.assertIn('no audio stream', errors[0])
@@ -93,20 +106,17 @@ class RenderCheckTests(unittest.TestCase):
 
 class PrepareSyncTests(unittest.TestCase):
     def test_deleted_source_files_leave_the_build_but_generated_files_stay(self):
-        ignore = shutil.ignore_patterns('renders')
         with tempfile.TemporaryDirectory(dir=ROOT / 'output') as tmp:
             source, build = Path(tmp) / 'source', Path(tmp) / 'build'
             (source / 'compositions').mkdir(parents=True)
             for name in ('index.html', 'compositions/old.html', 'compositions/keep.html'):
                 (source / name).write_text(name, encoding='utf-8')
             build.mkdir()
-            shuyu.remove_deleted_sources(source, build, ignore)
-            shutil.copytree(source, build, dirs_exist_ok=True, ignore=ignore)
+            shuyu.sync_sources(source, build, 'test')
             (build / 'assets/voice').mkdir(parents=True)
             (build / 'assets/voice/q1.mp3').write_bytes(b'take')
             (source / 'compositions/old.html').rename(source / 'compositions/new.html')
-            shuyu.remove_deleted_sources(source, build, ignore)
-            shutil.copytree(source, build, dirs_exist_ok=True, ignore=ignore)
+            shuyu.sync_sources(source, build, 'test')
             self.assertFalse((build / 'compositions/old.html').exists())
             self.assertTrue((build / 'compositions/new.html').exists())
             self.assertTrue((build / 'assets/voice/q1.mp3').exists())

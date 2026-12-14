@@ -20,6 +20,22 @@ SPEC.loader.exec_module(mix)
 
 
 class PlacementTests(unittest.TestCase):
+    def test_effects_decode_once_per_mix_without_accumulating_gain_or_fades(self):
+        sound = np.array([[1, -1], [.6, -.2], [.3, -.1]], dtype=np.float32)
+        cues = [{'time': i / mix.SR, 'sfx': 'tap', 'gainDb': gain}
+                for i, gain in ((0, 0), (5, -12), (10, 0))]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(mix, 'decode', return_value=sound) as decode:
+            track = np.zeros((2000, 2), dtype=np.float32)
+            mix.place_effects(Path(tmp), cues, track)
+            self.assertEqual(decode.call_count, 1)
+            start = round(mix.FRAME * mix.SR)
+            np.testing.assert_array_equal(track[start:start + 3], track[start + 10:start + 13])
+            self.assertAlmostEqual(track[start + 5, 0], 10 ** (-12 / 20))
+            self.assertAlmostEqual(track[start + 1, 0], .3)
+            self.assertAlmostEqual(sound[-1, 0], .3)
+            mix.place_effects(Path(tmp), cues, track)
+            self.assertEqual(decode.call_count, 2)
+
     def test_negative_start_trims_source_and_keeps_peak_on_clock(self):
         data = np.zeros((12, 2), dtype=np.float32)
         data[8] = [1, .5]

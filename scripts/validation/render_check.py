@@ -8,9 +8,11 @@ project mastered by sound/mix.py must keep the encoded loudness in its range.
 Measures the file only; lip sync and narration timing still need a viewing.
 """
 import argparse
+from fractions import Fraction
 import json
 from pathlib import Path
-import re
+from html.parser import HTMLParser
+import math
 import subprocess
 import sys
 
@@ -37,19 +39,46 @@ def expects_audio(project):
     return index.is_file() and '<audio' in index.read_text(encoding='utf-8')
 
 
-def project_size(project):
-    """Canvas size of the root composition, e.g. 1440x1080 for mobius."""
-    index = project / 'index.html' if project else None
-    if index and index.is_file():
-        found = re.search(r'data-composition-id="main"[^>]*?data-width="(\d+)"[^>]*?data-height="(\d+)"',
-                          index.read_text(encoding='utf-8'))
-        if found:
-            return int(found[1]), int(found[2])
-    return WIDTH, HEIGHT
+class RootComposition(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.attrs = {}
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if not self.attrs and attrs.get('data-composition-id') and 'data-composition-src' not in attrs:
+            self.attrs = attrs
 
 
-def check(video, project=None, size=None):
-    size = size or project_size(project)
+def frame_rate(value):
+    try:
+        return float(Fraction(value))
+    except (ValueError, TypeError, ZeroDivisionError) as exc:
+        raise ValueError(f'Invalid frame rate: {value}') from exc
+
+
+def composition(project):
+    """Use the actual root, including project-specific IDs and built-in prologues."""
+    parser = RootComposition()
+    if project and (project / 'index.html').is_file():
+        parser.feed((project / 'index.html').read_text(encoding='utf-8'))
+    attrs = parser.attrs
+    size = int(attrs.get('data-width', WIDTH)), int(attrs.get('data-height', HEIGHT))
+    fps = frame_rate(attrs.get('data-fps', 30))
+    duration = float(attrs['data-duration']) if 'data-duration' in attrs else None
+    if not math.isfinite(fps) or fps <= 0 or (duration is not None and
+                                            (not math.isfinite(duration) or duration <= 0)):
+        raise ValueError('Invalid composition frame rate or duration')
+    return size, fps, duration
+
+
+def check(video, project=None, size=None, *, intro_seconds=0, expected_fps=None):
+    canvas, fps, duration = composition(project)
+    size = size or canvas
+    if expected_fps is not None:
+        fps = expected_fps
+    if not math.isfinite(intro_seconds) or intro_seconds < 0 or not math.isfinite(fps) or fps <= 0:
+        raise ValueError('Invalid intro duration or frame rate')
     errors, data = [], probe(video)
     if project is not None:
         try:
@@ -66,6 +95,15 @@ def check(video, project=None, size=None):
     num, den = (int(x) for x in v['avg_frame_rate'].split('/'))
     summary.update(width=v['width'], height=v['height'], fps=round(num / den, 3) if den else 0,
                    videoDuration=float(v.get('duration', summary['duration'])), audio=bool(audios))
+    if project is not None or expected_fps is not None:
+        summary.update(expectedFps=fps, introSeconds=intro_seconds)
+        if abs(summary['fps'] - fps) > 0.001:
+            errors.append(f"frame rate {summary['fps']} fps, expected {fps:g} fps")
+    if duration is not None:
+        expected = duration + intro_seconds
+        summary['expectedDuration'] = expected
+        if abs(summary['videoDuration'] - expected) > SYNC_TOLERANCE:
+            errors.append(f"video duration {summary['videoDuration']:.3f}s, expected {expected:.3f}s")
     if (v['width'], v['height']) != tuple(size):
         errors.append(f"resolution {v['width']}x{v['height']}, expected {size[0]}x{size[1]}")
     if project is not None and expects_audio(project) and not audios:
@@ -93,9 +131,11 @@ def main(argv=None):
     parser.add_argument('video', type=Path)
     parser.add_argument('--project', type=Path)
     parser.add_argument('--report', type=Path)
+    parser.add_argument('--intro-seconds', type=float, default=0)
+    parser.add_argument('--fps', type=frame_rate)
     args = parser.parse_args(argv)
     try:
-        errors, summary = check(args.video, args.project)
+        errors, summary = check(args.video, args.project, intro_seconds=args.intro_seconds, expected_fps=args.fps)
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
         errors, summary = [str(exc)], {}
     video = args.video.resolve()

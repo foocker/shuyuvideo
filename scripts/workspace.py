@@ -1,5 +1,6 @@
 """Shared repository paths and configuration. No optional dependencies."""
 import json
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import re
@@ -35,6 +36,24 @@ def output_dir(project, *parts, create=False):
     if create:
         path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+@contextmanager
+def project_lock(directory):
+    """Fail fast on a second writer. OS locks are released even on process exit."""
+    directory.mkdir(parents=True, exist_ok=True)
+    with (directory / '.shuyu.lock').open('a+b') as lock:
+        try:
+            if os.name == 'nt':
+                import msvcrt
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise ValueError(f'Project busy: {directory.name}. Retry after the current command finishes.') from exc
+        yield
 
 
 def python_path():

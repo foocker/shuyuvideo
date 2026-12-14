@@ -14,6 +14,14 @@ SPEC.loader.exec_module(doctor)
 
 
 class DoctorTests(unittest.TestCase):
+    def test_praat_distribution_imports_parselmouth_for_audio(self):
+        with patch.object(doctor, 'requirement_rows', return_value=[('praat-parselmouth', '0.4.7', '0.5')]), \
+             patch.object(doctor.importlib.metadata, 'version', return_value='0.4.7'), \
+             patch.object(doctor.importlib, 'import_module', return_value=doctor) as load:
+            checks = doctor.python_checks(audio_only=True)
+        load.assert_called_once_with('parselmouth')
+        self.assertEqual(checks[-1]['status'], 'ok')
+
     def test_old_tts_version_is_detected(self):
         with patch.object(doctor.importlib.metadata, 'version', return_value='7.2.8'), \
              patch.object(doctor.importlib, 'import_module'):

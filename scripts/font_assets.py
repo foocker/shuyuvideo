@@ -3,7 +3,7 @@ import hashlib
 import importlib.metadata
 import json
 from pathlib import Path
-import shutil
+from build_sync import copy_if_changed
 import tempfile
 
 from fontTools import subset
@@ -48,7 +48,7 @@ def build_subset(font_id, text, destination):
     dest.parent.mkdir(parents=True, exist_ok=True)
     # Copies keep exported projects portable and prevent editing one bundle
     # from mutating the central cache or another work through a hard link.
-    shutil.copy2(cached, dest)
+    copy_if_changed(cached, dest)
     return {'fontId': font_id, 'cacheKey': key,
             'path': dest.relative_to(ROOT).as_posix() if dest.is_relative_to(ROOT) else dest.name,
             'sha256': hashlib.sha256(dest.read_bytes()).hexdigest(), 'characters': len(chars), 'license': record['license']}

@@ -98,6 +98,8 @@ DOUBAO_API_KEY=在本地填入密钥
 
 ## 避免旧配音覆盖新稿
 
+每次混音在内存中缓存最近使用的 32 个音效的解码样本与峰值位置。各次触发单独应用增益、淡出和时间偏移。下次混音会重新读取素材。
+
 `shuyu check/snapshot/preview/render` 都会先从源码同步构建包。若源码仍存旧 `assets/voice` 或 `assets/audio`，同名新文件就会被覆盖。按以下顺序定稿：
 
 1. 修改源码中的 `narration.json`，运行 `prepare`，在构建包中生成配音。

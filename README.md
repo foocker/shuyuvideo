@@ -70,6 +70,8 @@ output/<项目>/          构建包、视频、报告和数学片段任务
 ```powershell
 .\shuyu.ps1 setup --math --dev
 .\shuyu.ps1 list
+.\shuyu.ps1 status staircase-test
+.\shuyu.ps1 draft brand --range 0.5:2
 .\shuyu.ps1 prepare staircase-test
 .\shuyu.ps1 check staircase-test
 .\shuyu.ps1 render staircase-test
@@ -77,7 +79,9 @@ output/<项目>/          构建包、视频、报告和数学片段任务
 .\shuyu.ps1 test --math
 ```
 
-台阶对比视频保存在本地 `output/staircase-test/comparison/`。历史影片的旧输出位置只保留指向根目录的兼容链接；新命令统一写入 `output/`。研究资料和版本化证据仍按出处归档。
+日常改片可用 `status` 核对现有稿件、配音时钟、混音和交付文件，用 `draft` 单独渲染一段。预览写入 `reports/drafts/`，更换正式视频或已有配套封面前自动保留上一版。详见[增量构建与版本保留](docs/SETUP.md#增量构建与版本保留)。
+
+台阶对比视频保存在本地 `output/staircase-test/comparison/`。历史影片的旧输出位置只保留指向根目录的兼容链接。新命令统一写入 `output/`。研究资料和版本化证据仍按出处归档。
 
 ## 参考与致谢
 

@@ -2,6 +2,7 @@
 import argparse
 from datetime import datetime, timezone
 import hashlib
+from io import BytesIO
 import json
 from pathlib import Path
 import sys
@@ -9,7 +10,8 @@ import sys
 from PIL import Image, ImageColor, ImageDraw, ImageFont, ImageOps, __version__ as pillow_version
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from workspace import ROOT, font_path, font_record, inside, output_dir, project_config
+import release
+from workspace import project_lock, ROOT, font_path, font_record, inside, output_dir, project_config
 
 
 def digest(path):
@@ -159,12 +161,16 @@ def preflight(project):
     compose(paths(project)['source'])
 
 
-def build(project):
-    files = paths(project)
+def encode_jpeg(canvas, destination):
+    canvas.save(destination, format='JPEG', quality=95, subsampling=0)
+
+
+def build(project, *, files=None):
+    files = files or paths(project)
     canvas, snapshot, layout, title = compose(files['source'])
     files['cover'].parent.mkdir(parents=True, exist_ok=True)
     temporary = files['cover'].with_suffix('.tmp.jpg')
-    canvas.save(temporary, format='JPEG', quality=95, subsampling=0)
+    encode_jpeg(canvas, temporary)
     temporary.replace(files['cover'])
     files['thumbnail'].parent.mkdir(parents=True, exist_ok=True)
     # Thumbnail is decoded from the actual deliverable, including JPEG compression.
@@ -178,8 +184,8 @@ def build(project):
     return report
 
 
-def check(project):
-    files = paths(project)
+def check(project, *, files=None):
+    files = files or paths(project)
     canvas, snapshot, _, _ = compose(files['source'])
     if not files['report'].is_file() or not files['cover'].is_file():
         raise ValueError(f'Cover has not been built; run shuyu cover build {project}')
@@ -187,8 +193,17 @@ def check(project):
     if (not isinstance(report, dict) or report.get('schema') != 'shuyu-cover-check/v1'
             or report.get('project') != project or report.get('ok') is not True):
         raise ValueError('Cover report is invalid; rebuild it')
-    if report.get('inputs') != snapshot:
-        raise ValueError('Cover inputs changed; rebuild the cover and review it again')
+    saved = report.get('inputs')
+    if saved != snapshot:
+        # Older reports fingerprint this entire module, including CLI and packaging.
+        # Accept a code-only difference only if today's renderer reproduces the JPEG byte for byte.
+        if not isinstance(saved, dict) or not saved.get('renderer') or \
+                {**saved, 'renderer': snapshot['renderer']} != snapshot:
+            raise ValueError('Cover inputs changed; rebuild the cover and review it again')
+        encoded = BytesIO()
+        encode_jpeg(canvas, encoded)
+        if hashlib.sha256(encoded.getbuffer()).hexdigest() != report.get('sha256'):
+            raise ValueError('Cover renderer changed the image; rebuild the cover and review it again')
     if report.get('sha256') != digest(files['cover']):
         raise ValueError('Cover file differs from its build report; rebuild it')
     with Image.open(files['cover']) as image:
@@ -198,25 +213,22 @@ def check(project):
     return report
 
 
-def invalidate_delivery(project):
-    paths(project)['delivery'].unlink(missing_ok=True)
-
-
 def file_record(path, base):
     if not path.is_file() or path.stat().st_size == 0:
         raise ValueError(f'Delivery file missing or empty: {path}')
     return {'path': path.relative_to(base).as_posix(), 'bytes': path.stat().st_size, 'sha256': digest(path)}
 
 
-def package_delivery(project, measurement):
+def package_delivery(project, measurement, *, files=None, existing_video=None):
     """Called only after render_check succeeded; binds the measured video to its cover."""
-    files = paths(project)
+    files = files or paths(project)
     if measurement.get('ok') is not True:
         raise ValueError('Video measurement failed; cannot package delivery')
-    cover_report = check(project)
+    cover_report = check(project, files=files)
+    video = existing_video or file_record(files['movie'], files['delivery'].parent)
     report = {'schema': 'shuyu-delivery/v1', 'project': project, 'title': cover_report['title'],
               'createdAt': datetime.now(timezone.utc).isoformat(),
-              'video': file_record(files['movie'], files['delivery'].parent),
+              'video': video,
               'cover': file_record(files['cover'], files['delivery'].parent),
               'measurements': measurement, 'coverInputs': cover_report['inputs'],
               'scope': 'Paired file integrity and automated measurements; visual review and listening are recorded in REVIEW.md.'}
@@ -241,20 +253,42 @@ def check_delivery(project):
     return report
 
 
-def deliver(project):
-    invalidate_delivery(project)
+def deliver(project, *, intro_seconds=None, fps=None):
     files = paths(project)
+    base = files['delivery'].parent
     if not files['movie'].is_file():
         raise ValueError(f'Render the video first: {files["movie"]}')
-    build(project)
     sys.path.insert(0, str(ROOT / 'scripts/validation'))
     from render_check import check as check_video
-    errors, summary = check_video(files['movie'], files['source'])
-    measurement = {'ok': not errors, 'kind': 'render', 'errors': errors, **summary}
-    write_json(output_dir(project, 'reports', 'delivery-video-check.json'), measurement)
-    if errors:
-        raise ValueError('Video measurement failed: ' + '; '.join(errors))
-    return package_delivery(project, measurement)
+    video = file_record(files['movie'], base)
+    if files['delivery'].is_file():
+        previous = json.loads(files['delivery'].read_text(encoding='utf-8'))
+        if previous.get('video') == video:
+            measured = previous.get('measurements', {})
+            if fps is None:
+                fps = measured.get('expectedFps')
+            if intro_seconds is None:
+                intro_seconds = measured.get('introSeconds')
+    with release.stage(files) as pending:
+        build(project, files=pending)
+        errors, summary = check_video(files['movie'], files['source'], intro_seconds=intro_seconds or 0,
+                                      expected_fps=fps)
+        if intro_seconds is None and any(e.startswith('video duration ') for e in errors):
+            # Historical --intro renders predate the explicit introSeconds field.
+            import intro
+            seconds = intro.probe(intro.intro_file())['duration']
+            if abs(summary['videoDuration'] - summary['expectedDuration'] - seconds) <= .08:
+                errors, summary = check_video(files['movie'], files['source'], intro_seconds=seconds,
+                                              expected_fps=fps)
+        measurement = {'ok': not errors, 'kind': 'render', 'errors': errors, **summary}
+        if errors:
+            write_json(base / 'reports/delivery-video-failed.json', measurement)
+            raise ValueError('Video measurement failed: ' + '; '.join(errors))
+        report = pending['report'].with_name('delivery-video-check.json')
+        write_json(report, measurement)
+        result = package_delivery(project, measurement, files=pending, existing_video=video)
+        release.publish(files, pending, 'deliver', [report])
+        return result
 
 
 def main(argv=None):
@@ -262,7 +296,14 @@ def main(argv=None):
     parser.add_argument('action', choices=['build', 'check'])
     parser.add_argument('project')
     args = parser.parse_args(argv)
-    report = build(args.project) if args.action == 'build' else check(args.project)
+    files = paths(args.project)
+    with project_lock(files['delivery'].parent):
+        if args.action == 'build':
+            with release.stage(files) as pending:
+                report = build(args.project, files=pending)
+                release.publish(files, pending, 'cover')
+        else:
+            report = check(args.project)
     print(json.dumps({'ok': True, 'cover': str(paths(args.project)['cover']),
                       'mobilePreview': str(paths(args.project)['thumbnail']), 'size': report['size']}, ensure_ascii=False))
     return 0
@@ -272,9 +313,13 @@ def delivery_main(argv=None):
     parser = argparse.ArgumentParser(description='Deliver an existing MP4 with its independent cover; no video rendering.')
     parser.add_argument('project')
     parser.add_argument('--check', action='store_true', help='Check existing pair and input hashes without rebuilding')
+    parser.add_argument('--intro-seconds', type=float, help='Duration of an externally added intro')
+    parser.add_argument('--fps', type=float, help='Override the composition frame rate')
     args = parser.parse_args(argv)
-    report = check_delivery(args.project) if args.check else deliver(args.project)
     base = paths(args.project)['delivery'].parent
+    with project_lock(base):
+        report = (check_delivery(args.project) if args.check else
+                  deliver(args.project, intro_seconds=args.intro_seconds, fps=args.fps))
     print(json.dumps({'ok': True, 'video': str(base / report['video']['path']),
                       'cover': str(base / report['cover']['path']),
                       'manifest': str(paths(args.project)['delivery'])}, ensure_ascii=False))

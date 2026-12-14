@@ -58,7 +58,7 @@ CC BY 系列需 `credit`；CC BY-SA 还需 `adaptationLicense` 和 `changes`，�
 
 `shuyu.ps1 validate screen <作品目录> [--report <报告.json>]` 静态扫描 `index.html` 和 `compositions/` 中的可见文字与含中文的脚本字符串，脚本位于 [screen_text.py](../scripts/validation/screen_text.py)。`shuyu check` 会自动运行它。`data-tex` 中的 TeX 不按可见文字检查，只要求中文写在 `\text{}` 里。作品尺寸、画幅这类本来就是普通文字的符号，在元素上加 `data-literal-text`，不再报 Unicode 公式符号。
 
-`shuyu render` 渲染后运行 [render_check.py](../scripts/validation/render_check.py)，也可单独执行 `shuyu.ps1 exec scripts/validation/render_check.py <视频.mp4> --project <作品目录>`。它只测量文件，不代替看片。
+`shuyu render` 渲染后运行 [render_check.py](../scripts/validation/render_check.py)，也可单独执行 `shuyu.ps1 exec scripts/validation/render_check.py <视频.mp4> --project <作品目录>`。按根合成的画幅和帧率检查，未声明帧率时默认 30 fps。声明了 `data-duration` 时，视频轨时长与根合成加外接片头的总时长相差超过 0.08 秒即失败。正式渲染自动传入实际片头时长与帧率，单独测量带片头的文件时可指定 `--intro-seconds 3` 和 `--fps 30`。片内序曲已经计入根合成。自动测量不能代替看片。
 
 `shuyu validate compare` 用指定的原片和试作时间窗生成本地对照页。配音使用 `shuyu listen` 回听上下文，并在复盘中记录实际听到的风险与采用的改法。 [对照命令和案例](REFERENCE-REVIEW.md)
 

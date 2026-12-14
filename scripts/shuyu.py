@@ -1,14 +1,18 @@
 """Repository entry point: one environment, project registry and output root."""
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import uuid
 
-from workspace import ROOT, config, inside, output_dir, projects, project_config, python_path, hyperframes_version
+from build_sync import SOURCE_MANIFEST, sync_sources
+from bundle_assets import generated_assets
+from workspace import project_lock, ROOT, config, inside, output_dir, projects, project_config, python_path, hyperframes_version
 
 sys.path.insert(0, str(ROOT / 'writing'))
 from manuscript import check_if_managed, check_prepared
@@ -18,36 +22,7 @@ def invoke(command, **kwargs):
     return subprocess.run([str(x) for x in command], cwd=kwargs.pop('cwd', ROOT), check=True, **kwargs)
 
 
-SOURCE_MANIFEST = '.shuyu-source.json'
-
-
-def source_files(source, ignore):
-    found = []
-    for parent, dirs, files in os.walk(source):
-        skipped = ignore(parent, dirs + files)
-        dirs[:] = [d for d in dirs if d not in skipped]
-        found += [(Path(parent) / f).relative_to(source).as_posix() for f in files if f not in skipped]
-    return sorted(found)
-
-
-def remove_deleted_sources(source, destination, ignore):
-    """Drop build copies of files deleted or renamed in source since the last prepare.
-
-    Only files recorded as copied from source are candidates, so voice takes,
-    mixes and other files generated inside the build are never removed.
-    """
-    manifest = destination / SOURCE_MANIFEST
-    current = source_files(source, ignore)
-    if manifest.exists():
-        previous = json.loads(manifest.read_text(encoding='utf-8'))['files']
-        for name in sorted(set(previous) - set(current)):
-            path = inside(destination.relative_to(ROOT) / name)
-            if path.is_file():
-                path.unlink()
-    manifest.write_text(json.dumps({'files': current}, ensure_ascii=False, indent=1), encoding='utf-8')
-
-
-def prepare_project(project):
+def prepare_project(project, *, verify=False):
     record = project_config(project)
     if record.get('engine') == 'manim':
         raise ValueError('Use shuyu math prepare/run --project <id> for Manim projects')
@@ -58,25 +33,16 @@ def prepare_project(project):
         check_prepared(source, output_dir(project))
         return output_dir(project)
     destination = output_dir(project, 'project', create=True)
-    # Fresh source remains authoritative. Caches and archived results are not
-    # copied into another build, avoiding recursive output copies.
-    ignore = shutil.ignore_patterns('output', 'out', 'renders', 'node_modules', '.git',
-                                   '.hyperframes', '__pycache__', '.pytest_cache', '.env', '.env.*')
-    remove_deleted_sources(source, destination, ignore)
-    shutil.copytree(source, destination, dirs_exist_ok=True, ignore=ignore)
+    aliases = record.get('fonts', {})
+    stats = sync_sources(source, destination, project, verify=verify, generated=generated_assets(aliases))
+    print('source sync: {copied} copied, {reused} reused, {removed} removed'.format(**stats), file=sys.stderr)
     invoke([sys.executable, '-X', 'utf8', ROOT / 'scripts/prepare-film.py', destination])
     from font_assets import build_subset
-    aliases = record.get('fonts', {})
     if aliases:
         text = ''.join(p.read_text(encoding='utf-8') for suffix in ('*.html', '*.js')
                        for p in source.rglob(suffix) if 'vendor' not in p.parts)
         for name, font in aliases.items():
             build_subset(font, text, destination / f'assets/fonts/{name}.woff2')
-    # Package scripts in the copy are no longer relative to the source directory.
-    # HyperFrames only needs the entry HTML and root registry owns CLI dispatch.
-    package = destination / 'package.json'
-    if package.exists():
-        package.write_text(json.dumps({'name': project, 'private': True}), encoding='utf-8')
     check_prepared(source, destination)
     return destination
 
@@ -126,7 +92,7 @@ def main(argv=None):
         return subprocess.call([str(target), '-X', 'utf8', str(Path(__file__).resolve()), *argv], cwd=ROOT)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', choices=['setup', 'start', 'list', 'layout', 'doctor', 'test', 'math', 'writing', 'listen', 'cover', 'deliver', 'publish', 'validate',
-                                           'prepare', 'render', 'check', 'snapshot', 'preview', 'exec'])
+                                         'prepare', 'draft', 'render', 'check', 'snapshot', 'preview', 'status', 'exec'])
     parser.add_argument('args', nargs=argparse.REMAINDER)
     opts = parser.parse_args(argv)
     args = opts.args
@@ -135,6 +101,13 @@ def main(argv=None):
     if opts.command == 'start':
         from start import main as start_main
         return start_main(args)
+    if opts.command == 'status':
+        if len(args) != 1:
+            parser.error('Use shuyu status <project>')
+        from project_status import inspect_project
+        report = inspect_project(args[0])
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return int(bool(report['errors']))
     if opts.command in ('list', 'layout'):
         report = layout_report() if opts.command == 'layout' else [
             {'id': key, **value, 'output': str(output_dir(key).relative_to(ROOT))}
@@ -191,73 +164,144 @@ def main(argv=None):
             parser.error('Provide a project ID; use shuyu list')
         project, extra = args[0], args[1:]
         record = project_config(project)
-        if opts.command == 'render':
-            sys.path.insert(0, str(ROOT / 'cover'))
-            import production as cover
-            cover.invalidate_delivery(project)
-            if cover.required(record):
-                cover.preflight(project)
-        directory = prepare_project(project)
-        if opts.command == 'prepare':
-            print(directory)
-            return 0
-        command = [shutil.which('npx') or 'npx', '--yes', f'hyperframes@{hyperframes_version(project)}', opts.command]
-        if opts.command == 'render':
-            sys.path.insert(0, str(ROOT / 'sound'))
-            from audio_state import validate_mix_state
-            validate_mix_state(directory)
-            if any(x in ('-o', '--output') or x.startswith('--output=') for x in extra):
-                parser.error('Render output is managed by the workspace; change the project video name in workspace.json')
-            import intro
-            choice = True if '--intro' in extra else False if '--no-intro' in extra else None
-            extra = [x for x in extra if x not in ('--intro', '--no-intro')]
-            with_intro = intro.wanted(project, choice)
-            movie = output_dir(project, 'renders', create=True) / record.get('video', project + '.mp4')
-            # With the intro, HyperFrames writes the body beside the delivery file.
-            body = movie.with_name(movie.stem + '-body.mp4') if with_intro else movie
-            command += ['--output', str(body), '--quality', 'delivery']
-            invoke([*command, *extra], cwd=directory)
-            if with_intro:
-                seconds = intro.join(intro.intro_file(), body, movie)
-                print(f'brand intro {seconds:.2f}s + {body.name} -> {movie.relative_to(ROOT).as_posix()}')
-            report = output_dir(project, 'reports', create=True) / 'render-check.json'
-            result = subprocess.call([sys.executable, '-X', 'utf8', ROOT / 'scripts/validation/render_check.py',
-                                      movie, '--project', directory, '--report', report], cwd=ROOT)
-            if result:
-                return result
-            if cover.required(record):
-                cover.build(project)
-                cover.package_delivery(project, json.loads(report.read_text(encoding='utf-8')))
-                print(f'video + cover: {movie} | {cover.paths(project)["cover"]}')
-            return 0
-        elif opts.command == 'snapshot':
-            command += ['--output', str(output_dir(project, 'reports', 'snapshots', create=True))]
-        elif opts.command == 'check':
-            command += ['--json']
-        elif opts.command == 'preview':
-            command += ['--background']
-        if opts.command == 'check':
-            # HyperFrames exits non-zero on failed checks; keep its report either way.
-            result = subprocess.run([str(x) for x in (*command, *extra)], cwd=directory,
-                                    stdout=subprocess.PIPE, text=True, encoding='utf-8')
-            reports = output_dir(project, 'reports', create=True)
-            report = reports / 'check.json'
-            report.write_text(result.stdout, encoding='utf-8')
-            try:
-                ok = json.loads(result.stdout).get('ok') is True
-            except json.JSONDecodeError:
-                ok = False
-            sys.path.insert(0, str(ROOT / 'scripts/validation'))
-            from screen_text import scan
-            findings = scan(directory)
-            screen = reports / 'screen-text.json'
-            screen.write_text(json.dumps({'ok': not findings, 'kind': 'screen-text', 'findings': findings},
-                                         ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-            print(json.dumps({'ok': ok and not findings, 'hyperframes': ok, 'report': report.relative_to(ROOT).as_posix(),
-                              'screenText': not findings, 'screenTextReport': screen.relative_to(ROOT).as_posix(),
-                              'screenTextFindings': len(findings)}, ensure_ascii=False))
-            return 0 if ok and not findings else 1
-        invoke([*command, *extra], cwd=directory)
+        with project_lock(output_dir(project, create=True)):
+            return build_command(opts.command, project, record, extra)
+    return 0
+
+
+def draft(project, directory, command, extra):
+    """Keep quick review clips separate from accepted full-length renders."""
+    import intro
+    sys.path.insert(0, str(ROOT / 'scripts/validation'))
+    from render_check import composition, expects_audio
+    parser = argparse.ArgumentParser(prog=f'shuyu draft {project}')
+    parser.add_argument('--range', metavar='START:END', help='Body time in seconds, e.g. 12.5:17')
+    parser.add_argument('--fps', type=int, choices=(24, 25, 30, 60), default=24)
+    opts = parser.parse_args(extra)
+    _, _, duration = composition(directory)
+    options = ['--quality', 'draft', '--fps', str(opts.fps)]
+    label = 'full'
+    if opts.range is not None:
+        try:
+            start, end = map(float, opts.range.split(':'))
+        except ValueError:
+            parser.error('Expected --range START:END in seconds')
+        if not (0 <= start < end and math.isfinite(end)) or (duration is not None and end > duration + .001):
+            parser.error('Range must be positive and within the composition')
+        options += ['--start', str(start), '--end', str(end)]
+        duration = end - start
+        label = f'{start:.3f}-{end:.3f}'
+    folder = output_dir(project, 'reports', 'drafts', create=True)
+    target = folder / f'{project}-{label}-{opts.fps}fps.mp4'
+    with TemporaryDirectory(dir=folder) as temp:
+        movie = Path(temp) / target.name
+        invoke([*command, '--output', str(movie), *options], cwd=directory)
+        info = intro.probe(movie)
+        if duration is not None and abs(info['duration'] - duration) > .1:
+            raise ValueError(f"Unexpected draft length: {info['duration']}s, expected {duration}s")
+        if expects_audio(directory) and not info['audio']:
+            raise ValueError('Draft is missing the project soundtrack')
+        movie.replace(target)
+    print(target)
+    return 0
+
+
+def render(project, record, directory, command, extra):
+    import intro
+    import production as cover
+    import release
+    sys.path.insert(0, str(ROOT / 'sound'))
+    sys.path.insert(0, str(ROOT / 'scripts/validation'))
+    from audio_state import validate_mix_state
+    from render_check import composition, frame_rate
+    validate_mix_state(directory)
+    choice = True if '--intro' in extra else False if '--no-intro' in extra else None
+    extra = [x for x in extra if x not in ('--intro', '--no-intro')]
+    with_intro = intro.wanted(project, choice)
+    fps = composition(directory)[1]
+    for i, arg in enumerate(extra):
+        if arg in ('--fps', '-f') and i + 1 < len(extra):
+            fps = frame_rate(extra[i + 1])
+        elif arg.startswith(('--fps=', '-f=')):
+            fps = frame_rate(arg.split('=', 1)[1])
+    files = cover.paths(project)
+    with release.stage(files) as pending:
+        movie = pending['movie']
+        body = movie.with_name(movie.stem + '-body.mp4') if with_intro else movie
+        invoke([*command, '--output', str(body), '--quality', 'delivery', *extra], cwd=directory)
+        seconds = intro.join(intro.intro_file(), body, movie) if with_intro else 0
+        report = pending['report'].with_name('render-check.json')
+        result = subprocess.call([sys.executable, '-X', 'utf8', ROOT / 'scripts/validation/render_check.py',
+                                  movie, '--project', directory, '--intro-seconds', str(seconds),
+                                  '--fps', str(fps), '--report', report], cwd=ROOT)
+        if result:
+            if report.exists():
+                failed = files['report'].with_name('render-failed.json')
+                failed.parent.mkdir(parents=True, exist_ok=True)
+                report.replace(failed)
+            return result
+        measurement = json.loads(report.read_text(encoding='utf-8'))
+        if not measurement.get('ok') or not movie.is_file() or not movie.stat().st_size:
+            raise ValueError('Missing or invalid render output')
+        measurement['video'] = (files['movie'].relative_to(ROOT).as_posix()
+                                if files['movie'].is_relative_to(ROOT) else files['movie'].name)
+        cover.write_json(report, measurement)
+        if cover.required(record):
+            cover.build(project, files=pending)
+            cover.package_delivery(project, measurement, files=pending)
+        release.publish(files, pending, 'render', [report, body] if with_intro else [report])
+    print(f"video: {files['movie']}" + (f" | cover: {files['cover']}" if cover.required(record) else ''))
+    return 0
+
+
+def build_command(action, project, record, extra):
+    if action == 'render':
+        sys.path.insert(0, str(ROOT / 'cover'))
+        import production as cover
+        if any(x in ('-o', '--output') or x.startswith(('--output=', '-o=')) for x in extra):
+            raise ValueError('Render output is managed by the workspace; change the video name in workspace.json')
+        if any(x.split('=', 1)[0] in ('--start', '--end', '--range') for x in extra):
+            raise ValueError(f'For a partial render use shuyu draft {project} --range START:END')
+        if cover.required(record):
+            cover.preflight(project)
+    directory = prepare_project(project, verify='--verify' in extra and action == 'prepare')
+    if action == 'prepare':
+        print(directory)
+        return 0
+    command = [shutil.which('npx') or 'npx', '--yes', f'hyperframes@{hyperframes_version(project)}',
+               'render' if action == 'draft' else action]
+    if action == 'draft':
+        return draft(project, directory, command, extra)
+    if action == 'render':
+        return render(project, record, directory, command, extra)
+    if action == 'snapshot':
+        command += ['--output', str(output_dir(project, 'reports', 'snapshots', create=True))]
+    elif action == 'check':
+        command += ['--json']
+    elif action == 'preview':
+        command += ['--background']
+    if action == 'check':
+        # HyperFrames exits non-zero on failed checks; keep its report either way.
+        result = subprocess.run([str(x) for x in (*command, *extra)], cwd=directory,
+                                stdout=subprocess.PIPE, text=True, encoding='utf-8')
+        reports = output_dir(project, 'reports', create=True)
+        report = reports / 'check.json'
+        report.write_text(result.stdout, encoding='utf-8')
+        try:
+            ok = result.returncode == 0 and json.loads(result.stdout).get('ok') is True
+        except json.JSONDecodeError:
+            ok = False
+        sys.path.insert(0, str(ROOT / 'scripts/validation'))
+        from screen_text import scan
+        findings = scan(directory)
+        screen = reports / 'screen-text.json'
+        screen.write_text(json.dumps({'ok': not findings, 'kind': 'screen-text', 'findings': findings},
+                                     ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        print(json.dumps({'ok': ok and not findings, 'hyperframes': ok, 'report': report.relative_to(ROOT).as_posix(),
+                          'screenText': not findings, 'screenTextReport': screen.relative_to(ROOT).as_posix(),
+                          'screenTextFindings': len(findings)}, ensure_ascii=False))
+        return 0 if ok and not findings else 1
+    invoke([*command, *extra], cwd=directory)
     return 0
 
 

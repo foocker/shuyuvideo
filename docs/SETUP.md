@@ -94,7 +94,21 @@ uv sync
 .\shuyu.ps1 math resume output/homeomorphism/math/<任务目录>
 ```
 
-`prepare` 从模块或作品源码构建独立离线项目。`check/snapshot/preview/render` 也会先同步源码，所以同一项目的这些命令须串行执行；不同项目可并行。编辑源码，再重新准备；不要把 `output/` 中的副本当作唯一源码。新视频进入 `output/<项目>/renders/`，检查报告进入 `reports/`，数学过程和片段进入同一项目的 `math/`。
+## 增量构建与版本保留
+
+```powershell
+.\shuyu.ps1 status <项目>
+.\shuyu.ps1 prepare <项目> --verify
+.\shuyu.ps1 draft <项目> --range 12.5:17 --fps 24
+```
+
+- `status` 只读检查已有的登记稿件、时钟、混音、影片封面和交付清单。未登记的文稿标为 `unmanaged`，缺少的阶段显示 `absent`。已有文件校验出错时返回非零退出码。时钟和混音各自优先读取源码，缺失时检查构建包。它不判断画面是否需要重渲染，也不代表已完成试听。
+- `prepare` 将源码同步到独立离线包。小文件逐字节比较，至少 1 MiB 的文件首次比较后缓存两端的大小、时间戳和文件标识。之后仅在这些信息变化时重比。恢复备份或手动保留时间戳后，可用 `--verify` 强制逐字节复核。公共库和字体由准备脚本生成。使用专用构建脚本的项目沿用其自身逻辑。
+- `draft` 生成独立 MP4，默认 24 fps，可选 24、25、30、60。区间使用根合成内的秒数，包含片内序曲，不含额外拼接的品牌片头。省略 `--range` 可预览全片。命令使用项目固定版本的 HyperFrames，区间渲染要求该版本支持 `--start` 和 `--end`。同区间、同帧率的预览更新到 `output/<项目>/reports/drafts/`，不更新交付清单。
+- `prepare/check/snapshot/preview/draft/render` 启动时会同步源码。它们与 `cover`、`deliver` 使用同一项目锁，冲突时后启动的命令会提示重试。锁由系统在命令退出后释放。不同项目可并行。后台预览服务和直接调用的独立声音脚本不持续持有此锁。
+- `render` 和 `deliver` 在候选目录完成检查后更新正式文件，最后写入 `delivery.json`。替换已有成片或配套封面前会保留旧文件，自动索引位于 `output/<项目>/renders/versions/auto-index.json`。各版本子目录保留原始相对路径，手动维护的版本索引不变。保留完整副本会增加磁盘占用。测量失败的报告另存为 `reports/render-failed.json` 或 `reports/delivery-video-failed.json`。
+
+## 声音制作
 
 声音脚本以作品包为输入；先准备，再在生成包中做配音、音效和混音。直接传入已有作品路径的旧用法仍有效。
 

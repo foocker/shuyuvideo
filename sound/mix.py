@@ -17,6 +17,7 @@ Outputs in <film>/assets/audio: narration.wav, sound-effects.wav, final-mix.wav
 and mix-report.json. Failed checks return exit code 1 and do not replace stems.
 """
 import argparse
+from functools import lru_cache
 import json
 import math
 import re
@@ -94,6 +95,33 @@ def write_report(out, report):
     pending.replace(out / 'mix-report.json')
 
 
+def place_effects(film, cues, effects):
+    # Keep raw samples immutable. Each event has its own gain and fade.
+    @lru_cache(maxsize=32)
+    def sample(name):
+        pcm = decode(film / 'assets/sfx' / f'{name}.mp3', 2)
+        if not len(pcm):
+            raise ValueError(f'Sound effect {name!r} is empty')
+        peaks = np.abs(pcm).max(axis=1)
+        peak = int(np.argmax(peaks))
+        return pcm, peak, max(float(peaks[peak]), 1e-8)
+
+    anchors_path = film / 'anchors.resolved.json'
+    anchors = json.loads(anchors_path.read_text(encoding='utf-8')) if anchors_path.exists() else {}
+    placed = []
+    for cue in cues:
+        if 'anchor' in cue:
+            cue = {**cue, 'time': anchors[cue['anchor']] + cue.get('offset', 0)}
+        pcm, peak_index, peak = sample(cue['sfx'])
+        data = pcm * (10 ** (cue['gainDb'] / 20) / peak)
+        tail = min(len(data), round(0.08 * SR))
+        data[-tail:] *= np.linspace(1, 0, tail)[:, None]
+        start = cue['time'] + FRAME - peak_index / SR
+        place(effects, data, start)
+        placed.append({**cue, 'fileStart': round(start, 3), 'peakAt': round(cue['time'] + FRAME, 3)})
+    return placed
+
+
 def build_mix(film, out, report):
     inputs = input_state(film)
     timings = json.loads((film / 'voice-timings.json').read_text(encoding='utf-8'))
@@ -106,30 +134,14 @@ def build_mix(film, out, report):
     effects = np.zeros((count, 2), dtype=np.float32)
 
     for line in timings['lines']:
-        # TTS takes are peaky; level each take first, as the human-to-sphere film did,
-        # so the master can reach -16 LUFS without hitting the peak ceiling.
+        # Normalize each take before mastering to limit transient peaks.
         raw = subprocess.check_output(['ffmpeg', '-v', 'error', '-i', str(film / line['file']), '-af',
                                        'highpass=f=75,loudnorm=I=-18:TP=-3:LRA=7', '-ar', str(SR), '-ac', '1',
                                        '-f', 'f32le', 'pipe:1'])
         take = np.frombuffer(raw, dtype=np.float32).reshape(-1, 1).copy()
         place(voice, np.repeat(take, 2, axis=1), line['start'])
 
-    anchors_path = film / 'anchors.resolved.json'
-    anchors = json.loads(anchors_path.read_text(encoding='utf-8')) if anchors_path.exists() else {}
-    placed = []
-    for cue in cues:
-        if 'anchor' in cue:
-            cue = {**cue, 'time': anchors[cue['anchor']] + cue.get('offset', 0)}
-        data = decode(film / 'assets/sfx' / f"{cue['sfx']}.mp3", 2)
-        if not len(data):
-            raise ValueError(f"Sound effect {cue['sfx']!r} is empty")
-        peak_index = int(np.argmax(np.abs(data).max(axis=1)))
-        data *= 10 ** (cue['gainDb'] / 20) / max(float(np.abs(data).max()), 1e-8)
-        tail = min(len(data), round(0.08 * SR))
-        data[-tail:] *= np.linspace(1, 0, tail)[:, None]
-        start = cue['time'] + FRAME - peak_index / SR
-        place(effects, data, start)
-        placed.append({**cue, 'fileStart': round(start, 3), 'peakAt': round(cue['time'] + FRAME, 3)})
+    placed = place_effects(film, cues, effects)
 
     bed = np.zeros_like(voice)
     bed_path = film / 'assets/audio/bed.wav'

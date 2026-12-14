@@ -19,8 +19,9 @@ import workspace
 ROOT = Path(__file__).resolve().parents[1]
 IMPORTS = {'numpy': 'numpy', 'soundfile': 'soundfile', 'edge-tts': 'edge_tts',
            'fonttools': 'fontTools', 'brotli': 'brotli', 'Pillow': 'PIL',
-           'playwright': 'playwright', 'matplotlib': 'matplotlib'}
-AUDIO_PACKAGES = {'numpy', 'soundfile', 'edge-tts'}
+            'playwright': 'playwright', 'matplotlib': 'matplotlib',
+            'praat-parselmouth': 'parselmouth'}
+AUDIO_PACKAGES = {'numpy', 'soundfile', 'edge-tts', 'praat-parselmouth'}
 # These features are not used by the repository's local render / edge-tts workflow.
 OPTIONAL_HF_CHECKS = {'whisper-cpp', 'TTS (Kokoro)', 'BGM (MusicGen)', 'Docker', 'Docker running'}
 DEFAULT_HF_VERSION = workspace.config()['hyperframes']

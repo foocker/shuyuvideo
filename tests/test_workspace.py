@@ -10,9 +10,90 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 import workspace
 import font_assets
 import shuyu
+import build_sync
 
 
 class WorkspaceTests(unittest.TestCase):
+    def test_lock_serializes_same_project_only_and_releases_on_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = Path(tmp) / 'a', Path(tmp) / 'b'
+            with self.assertRaisesRegex(ValueError, 'busy'):
+                with workspace.project_lock(a), workspace.project_lock(b), workspace.project_lock(a):
+                    self.fail('lock acquired twice')
+            with workspace.project_lock(a):
+                self.assertTrue(a.exists())
+
+    def test_incremental_sync_checks_both_copies_and_can_reverify(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source, target = Path(tmp) / 'film', Path(tmp) / 'project'
+            source.mkdir()
+            (source / 'index.html').write_bytes(b'old')
+            wave = source / 'bed.wav'
+            wave.write_bytes(b'a' * build_sync.LARGE_FILE)
+            def sync(**options):
+                return build_sync.sync_sources(source, target, 'demo', **options)
+            self.assertEqual(sync()['copied'], 2)
+            with patch.object(build_sync.shutil, 'copy2', side_effect=AssertionError):
+                self.assertEqual(sync()['reused'], 2)
+            (source / 'index.html').write_bytes(b'new')
+            self.assertEqual(sync()['copied'], 1)
+            (target / 'bed.wav').write_bytes(b'short')
+            self.assertEqual(sync()['copied'], 1)
+            self.assertEqual((target / 'bed.wav').read_bytes(), wave.read_bytes())
+            with patch.object(build_sync, 'identical', wraps=build_sync.identical) as compare:
+                self.assertEqual(sync(verify=True)['reused'], 2)
+                self.assertEqual(compare.call_count, 2)
+            wave.write_bytes(b'changed')
+            self.assertEqual(sync()['copied'], 1)
+            self.assertEqual((target / 'bed.wav').read_bytes(), b'changed')
+
+    def test_source_disappearing_does_not_prune_previous_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source, target = Path(tmp) / 'film', Path(tmp) / 'project'
+            source.mkdir()
+            (source / 'index.html').write_bytes(b'previous')
+            build_sync.sync_sources(source, target, 'demo')
+            source.rename(Path(tmp) / 'moved')
+            with self.assertRaises(FileNotFoundError):
+                build_sync.sync_sources(source, target, 'demo')
+            self.assertEqual((target / 'index.html').read_bytes(), b'previous')
+
+    def test_draft_range_cannot_overwrite_a_delivery(self):
+        import intro
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            movie = root / 'accepted.mp4'
+            movie.write_bytes(b'accepted')
+            (root / 'index.html').write_text('<div data-composition-id="main" data-duration="10"></div>')
+            def render(command, **kwargs):
+                self.assertEqual(command[command.index('--start') + 1], '2.5')
+                self.assertEqual(command[command.index('--end') + 1], '5.0')
+                Path(command[command.index('--output') + 1]).write_bytes(b'clip')
+            with patch.object(shuyu, 'output_dir', return_value=root), \
+                 patch.object(shuyu, 'invoke', side_effect=render), \
+                 patch.object(intro, 'probe', return_value={'duration': 2.5, 'audio': False, 'fps': 24}):
+                shuyu.draft('demo', root, ['render'], ['--range', '2.5:5'])
+            self.assertEqual(movie.read_bytes(), b'accepted')
+            self.assertEqual((root / 'demo-2.500-5.000-24fps.mp4').read_bytes(), b'clip')
+            with self.assertRaisesRegex(ValueError, 'partial render'):
+                shuyu.build_command('render', 'demo', {}, ['--start=3'])
+
+    def test_status_distinguishes_missing_and_invalid_and_writes_nothing(self):
+        import project_status
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            data = workspace.config()
+            data['projects'] = {'demo': {'source': 'films/demo'}}
+            source = base / 'films/demo'
+            source.mkdir(parents=True)
+            (source / 'voice-timings.json').write_text('{')
+            with patch.object(workspace, 'ROOT', base), patch.object(workspace, 'config', return_value=data), \
+                 patch.object(project_status.cover, 'ROOT', base):
+                status = project_status.inspect_project('demo')
+            self.assertEqual(status['errors'], ['clock'])
+            self.assertEqual(status['checks']['delivery']['status'], 'absent')
+            self.assertFalse((base / 'output').exists())
+
     def test_prepare_does_not_copy_dotenv_secrets(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
