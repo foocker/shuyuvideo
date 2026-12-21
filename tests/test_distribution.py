@@ -1,0 +1,161 @@
+"""The distribution tests always use a temporary workspace and a fake transport."""
+from argparse import Namespace
+from datetime import datetime
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'publish'))
+import publishing
+from publishing import distribution as dist
+import editions
+
+
+class DistributionTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        base = Path(temp.name)
+        self.output = base / 'output'
+        self.source = base / 'films/demo'
+        self.source.mkdir(parents=True)
+        self.movie = base / 'film.mp4'
+        self.movie.write_bytes(b'approved movie')
+        self.cover = base / 'cover.jpg'
+        Image.new('RGB', (960, 540), '#143d32').save(self.cover)
+        self.save(self.source / 'cover.json', {'title': '平移与对称：为什么花纹可以铺满地面？', 'mode': 'ready'})
+        self.save(self.source / 'narration.json', {'lines': [{'text': '试着移动一块地砖。'}]})
+        self.media = dict(source=self.source, movie=self.movie, cover=self.cover)
+        self.current = datetime(2026, 12, 31, 11, 0, tzinfo=dist.SHANGHAI)
+        self.calls = []
+        self.ledger = self.output / 'distribution/history.json'
+        self.hook = lambda job: {'state': 'submitted'}
+        for key, val in dict(ROOT=base, now=lambda: self.current, inside=lambda p: base/p,
+                             config=lambda: {'outputRoot': 'output'}, worker=self.transport,
+                             output_dir=lambda p, *parts: self.output.joinpath(p, *parts),
+                             aliases=lambda: {n: 'test' for n in dist.SIZES}).items():
+            self.enterContext(patch.object(dist, key, val))
+        self.enterContext(patch.object(dist.cover, 'paths', return_value=self.media))
+        self.enterContext(patch.object(dist.cover, 'check_delivery', side_effect=self.delivery))
+
+    @staticmethod
+    def save(path, obj):
+        dist.cover.write_json(path, obj)
+
+    def delivery(self, project):
+        return {'video': {'sha256': dist.cover.digest(self.movie)},
+                'cover': {'sha256': dist.cover.digest(self.cover)}, 'measurements': {'ok': True}}
+
+    def transport(self, action, job):
+        self.calls.append((action, job))
+        self.assertEqual(dist.history(self.ledger)[-1]['state'], 'sending')
+        return self.hook(job)
+
+    def run_action(self, action='auto', platform=None, **kw):
+        return dist.run(Namespace(action=action, project='demo', platform=platform, date=None, **kw))
+
+    def test_same_day_buffer_occupied_and_year_rollover(self):
+        settings = dist.read(dist.BACKEND)['platforms']
+        times = dist.choose_date(settings, self.current, set())
+        self.assertEqual([t.strftime('%H:%M') for t in times.values()], ['19:30', '20:00', '21:30'])
+        self.assertEqual({t.day for t in times.values()}, {31})
+        taken = {('tencent', 'test', times['tencent'].isoformat())}
+        self.assertEqual({t.year for t in dist.choose_date(settings, self.current, taken).values()}, {2027})
+        self.current = self.current.replace(hour=15)
+        self.assertEqual({t.day for t in dist.choose_date(settings, self.current, set()).values()}, {1})
+        with self.assertRaises(ValueError):
+            dist.choose_date(settings, self.current, set(), '2026-12-31')
+
+    def test_preview_offline_one_asset_independent_fields_and_covers(self):
+        self.save(self.source / 'publish/distribution.json',
+                  {'ai': False, 'tencent': {'short_title': '寻找地砖中的对称', 'collection': '数学动画'},
+                   'xiaohongshu': {'title': '<花纹>', 'tags': ['对称'], 'time': '21:00'}})
+        result = self.run_action('preview')
+        jobs = dist.read(Path(result['plan']))['jobs']
+        self.assertEqual(self.calls, [])
+        self.assertFalse(self.ledger.exists())
+        self.assertEqual({job['movie'] for job in jobs.values()}, {str(self.movie)})
+        self.assertEqual(jobs['tencent']['short_title'], '寻找地砖中的对称')
+        self.assertEqual(jobs['xiaohongshu']['tags'], ['对称'])
+        self.assertIn('21:00', jobs['xiaohongshu']['schedule'])
+        self.assertIn('&lt;花纹&gt;', Path(result['page']).read_text(encoding='utf8'))
+        for name, job in jobs.items():
+            self.assertFalse(job['ai'])
+            for kind, file in job['covers'].items():
+                with Image.open(file['path']) as image:
+                    self.assertEqual(image.size, dist.SIZES[name][kind])
+
+    def test_bad_metadata_stops_before_any_network(self):
+        for spec in [{'title': '字'*21}, {'tags': ['重复', '重复']}, {'tim': '19:00'},
+                     {'covers': {'cover': '../bad.png'}}]:
+            with self.subTest(config=spec):
+                self.save(self.source / 'publish/distribution.json', {'xiaohongshu': spec})
+                with self.assertRaises(ValueError):
+                    self.run_action()
+                self.assertFalse(self.calls)
+
+    def test_partial_failure_retry_only_blocked_and_never_repeat_on_copy_change(self):
+        self.hook = lambda job: {'state': 'blocked' if job['platform']=='tencent' else 'submitted'}
+        self.assertFalse(self.run_action()['ok'])
+        self.assertEqual(len(self.calls), 3)
+        self.hook = lambda job: {'state': 'submitted'}
+        self.save(self.source / 'publish/distribution.json', {'bilibili': {'title': '新标题'}})
+        self.assertTrue(self.run_action()['ok'])
+        self.assertEqual(len(self.calls), 4)
+        self.assertEqual(self.calls[-1][1]['platform'], 'tencent')
+        self.assertEqual(self.run_action()['results']['bilibili']['state'], 'skipped')
+        self.assertEqual(len(self.calls), 4)
+
+    def test_unknown_click_held_across_restart(self):
+        self.hook = lambda job: {'state': 'uncertain'}
+        self.assertFalse(self.run_action(platform='tencent')['ok'])
+        self.assertFalse(self.run_action(platform='tencent')['ok'])
+        self.assertEqual(len(self.calls), 1)
+        item = self.run_action('history')['records'][0]
+        self.run_action('resolve', attempt=item['id'], outcome='not_submitted', note='核对创作中心没有稿件')
+        self.hook = lambda job: {'state': 'submitted'}
+        self.assertTrue(self.run_action(platform='tencent')['ok'])
+        self.assertEqual(len(self.calls), 2)
+
+    def test_crash_leaves_reservation(self):
+        def crash(job):
+            raise KeyboardInterrupt
+        self.hook = crash
+        with self.assertRaises(KeyboardInterrupt):
+            self.run_action(platform='bilibili')
+        self.assertFalse(self.run_action(platform='bilibili')['ok'])
+        self.assertEqual(len(self.calls), 1)
+
+    def test_copy_uses_current_film_and_explicit_platform_overrides(self):
+        self.save(self.source / 'publish/distribution.json', {
+            'bilibili': {'title': '地砖里的对称', 'tags': ['对称'], 'description': '观察地砖的图案。'}
+        })
+        jobs = dist.read(Path(self.run_action('preview')['plan']))['jobs']
+        self.assertEqual(jobs['bilibili']['title'], '地砖里的对称')
+        self.assertEqual(jobs['bilibili']['tags'], ['对称'])
+        self.assertTrue(jobs['bilibili']['description'].startswith('观察地砖的图案。'))
+        self.assertEqual(jobs['tencent']['description'], '试着移动一块地砖。')
+        self.assertEqual(editions.length('几何😀'), 4)
+        self.assertFalse(self.calls)
+
+    def test_cli_dispatches_only_the_selected_action(self):
+        with patch.object(publishing.distribution, 'run', return_value={'ok': True}) as run, \
+                patch('builtins.print'):
+            for argv in (['accounts'], ['preview', 'demo'], ['auto', 'demo', '--dry-run'],
+                         ['history', 'demo'], ['resolve', 'demo', '--attempt', 'id',
+                                               '--outcome', 'submitted', '--note', '已核对']):
+                self.assertEqual(publishing.main(argv), 0)
+                self.assertEqual(run.call_args.args[0].action, argv[0])
+            self.assertEqual(run.call_count, 5)
+
+    def test_new_movie_has_unique_entry_and_does_not_compete_for_slot(self):
+        self.run_action(platform='bilibili')
+        self.movie.write_bytes(b'new movie')
+        self.run_action()
+        self.assertEqual({j['schedule'][:10] for _, j in self.calls[1:]}, {'2027-01-01'})
+        self.assertEqual(len(self.calls), 4)

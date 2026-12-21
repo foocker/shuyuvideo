@@ -1,25 +1,64 @@
-# social-auto-upload 适配评估
+# 一部成片，三站分发
 
-检查日期：2026-11-07。仓库：[dreammis/social-auto-upload](https://github.com/dreammis/social-auto-upload)。固定检查版本：[3847fff](https://github.com/dreammis/social-auto-upload/tree/3847fff01f5434a8a32829833163cd6723cabc59)，提交于 2026-10-22。许可证 MIT；如果以后复制或修改其源码，保留原版权与许可证。
+从 `tools/shuyuvideo` 运行，上传端在相邻的 `tools/social-auto-upload`。数语读取并核验 `output/<作品>/delivery.json`，一个视频路径供三个任务共用。三个平台分别收到定时投稿，无需电脑留到晚上，投稿过程中需保持联网和桌面会话。
 
-当前决定：用户已选择保留本地填写页面、手动上传。以下仅为来源评估，不作为后续自动化实施计划；不需要安装该工具或配置命令行账号。
+## 常用命令
 
-## 与本项目模式的对应
+```powershell
+.\shuyu.ps1 publish backend
+.\shuyu.ps1 publish accounts
+.\shuyu.ps1 publish preview <项目>
+.\shuyu.ps1 publish auto <项目> --dry-run
+.\shuyu.ps1 publish history <项目>
+```
 
-| 平台 | 上游实现 | 当前选择 |
-| --- | --- | --- |
-| B 站 | `sau bilibili upload-video` 调用 `biliup upload`，支持视频、标题、简介、tid、标签、封面、定时；成功返回表示已提交 | 没有草稿或 prepare-only 参数。当前使用数语本地填写页，由用户手动上传 |
-| 小红书 | `sau xiaohongshu upload-video` 支持文案、标签、封面、定时，直接进入发布流程 | 当前未见草稿或 prepare-only 参数；后续接入需先补手动确认模式 |
-| 视频号 | `sau tencent upload-video --draft` 将最终按钮改为“保存草稿”，还支持双比例封面、短标题、分类、合集 | 可以复用草稿能力；先完成视频号字段与封面适配、结果核验后再接入，不在本次冒充已支持 |
+`preview` 只生成本地页面。`auto --dry-run` 还会用上传端的实际 Python 环境构造三份任务，跳过网络操作和写入发布记录。
 
-证据文件：[`sau_commands/bilibili.py`](https://github.com/dreammis/social-auto-upload/blob/3847fff01f5434a8a32829833163cd6723cabc59/sau_commands/bilibili.py)、[`xiaohongshu.py`](https://github.com/dreammis/social-auto-upload/blob/3847fff01f5434a8a32829833163cd6723cabc59/sau_commands/xiaohongshu.py)、[`tencent.py`](https://github.com/dreammis/social-auto-upload/blob/3847fff01f5434a8a32829833163cd6723cabc59/sau_commands/tencent.py)、[`uploader/tencent_uploader/main.py`](https://github.com/dreammis/social-auto-upload/blob/3847fff01f5434a8a32829833163cd6723cabc59/uploader/tencent_uploader/main.py)。
+实际投稿用 ` .\shuyu.ps1 publish auto <项目> `。指定单站用 `--platform tencent`，指定日期用 `--date YYYY-MM-DD`。预览与正式执行会分别计算可用日期。三站默认同一天错峰，任一站剩余时间不足或该账号时段已有本工具的投稿就整组顺延。B 站采用 biliup 的 4 小时提前量，另两站使用项目的 2 小时提前量，每站再预留 1 小时传输时间。指定日期无法满足时会报错。平台最终限制以投稿页为准。浏览器系统时区须为北京时间。
 
-B 站 CLI 没有公开创作声明、合集、商业推广、互动管理等参数；不能把缺少的字段静默丢弃后直接提交。它的 `check` 会调用 `biliup renew`，不是纯本地检查；`login` 需要本机交互终端。第一次调用还可能自动下载或更新 biliup。
+## 设置
 
-## 复用边界
+全局时间、初始标签和分区在 [后端设置](../backends/social-auto-upload.json)。本机账号别名保存在 Git 忽略的 `publish/accounts.local.json`，格式如 `{"bilibili":"bili_alias","tencent":"wx_alias","xiaohongshu":"xhs_alias"}`。这里填实际登录别名，不能写登录凭证。新机需同时部署两个项目及本次修改，包括上传端的 `sau_commands/distribute.py`，用其 Python 3.12 虚拟环境安装依赖、Patchright Chromium 和 Chrome。账号文件沿用 `sau <平台> login --account <别名>`，后两站可加 `--headed`。B 站需交互终端和支持 JSON 回执的 biliup，本机验证版本 1.5.0。
 
-数语负责：确认哪版视频可发布、封面绑定、平台文案、选项记录、上传前检查和用户最终确认。上游可负责：后续兼容模式中的登录、上传与保存草稿。不复制整套账号管理和浏览器代码。
+每部新片在 `films/<项目>/publish/distribution.json` 写入需要覆盖的字段。示例仅说明格式。
 
-本轮仅将源码下载到忽略的 `.cache/integrations/social-auto-upload` 并阅读，没有安装其 Python/浏览器依赖，没有登录或执行上传。`publish backend` 返回固定版本的评估结果，不能当成已安装、已连接账号或可直接发布。
+```json
+{
+  "ai": true,
+  "bilibili": {
+    "tid": 201,
+    "title": "花纹无穷，为什么对称只有17种？",
+    "description": "从一朵花铺满整面墙，看看周期格子怎样限制旋转。",
+    "tags": ["数学", "几何", "群论", "墙纸群"]
+  },
+  "tencent": {
+    "title": "一块花砖能转多少度？",
+    "short_title": "花砖里的对称规则",
+    "description": "沿两个方向重复的花纹，为什么只有 17 类对称规则？",
+    "tags": ["数学科普", "对称"]
+  },
+  "xiaohongshu": {
+    "title": "花砖里藏着哪17种对称？",
+    "description": "挑一朵花，试着平移、旋转或者翻转它。哪些动作能让整面墙恢复原样？",
+    "tags": ["数学之美", "几何", "花砖"]
+  }
+}
+```
 
-升级后重新检查实际 CLI 参数和提交路径，再改变能力记录。若未来采用视频号草稿模式，参数始终显式保留 `--draft`，保存后按标题、账号和稿件标识核对；不要只凭返回码推断草稿完整。B 站在当前用户模式下不生成可误执行的自动投稿脚本。
+- 三站都能设置 `time`（例如 `"21:30"`）、`title`、`description`、`tags`、`covers`。封面路径相对本片源目录，禁止越界。B 站为 `{"cover":"assets/cover/bili.jpg"}`，16∶9。视频号为 `{"landscape":"assets/cover/wx-wide.jpg","portrait":"assets/cover/wx-tall.jpg"}`，4∶3 和 3∶4。小红书为 `{"cover":"assets/cover/red.jpg"}`，3∶4。省略时用现有底图与文字重排，已烘焙的整图保留完整内容。
+- B 站默认自制，分区 201 取自上传端科学科普常量，必要时覆盖 `tid`。本流程不发布转载。视频号可填现有合集 `collection`，短标题采用 7 到 15 字。小红书标题最多 20 个 UTF-16 单元。标签为 1 到 10 个不重复的名称，不带井号和逗号。
+- `ai` 按本片实际情况填写。默认按数语合成配音影片处理。启用后视频号选择含 AI 生成内容，小红书选择 AI 生成相关声明，缺少相应入口会阻止提交。B 站当前仅支持简介披露，不提供网页专属创作声明控件。若稿件需要平台专属声明且无法表达，先停下解决。
+- 平台文案以本片的 `publish/distribution.json` 为准。缺失字段由封面标题、封面文字和旁白开头补齐。无旁白动画建议单独编写各站简介。
+
+## 记录与恢复
+
+预览在 `output/<项目>/publish/distribution/preview/index.html`，正式执行保留每次的独立目录。全局记录 `output/distribution/history.json` 按视频 SHA256、平台及账号别名防重，同一账号不要频繁更换别名。保留并备份此文件。工具无法识别此前手动上传的记录。
+
+| 状态 | 含义和处理 |
+| --- | --- |
+| submitted | 收到 biliup 上传成功响应或平台成功页面，未保证审核及最终可见性 |
+| skipped | 同一文件已向此平台和别名提交 |
+| blocked | 提交前受阻，修复账号、资料或页面适配后重新执行 auto |
+| sending / uncertain | 可能已送达。先到创作中心按时间及标题查证，禁止盲目重试 |
+
+核实后用 `shuyu publish resolve <项目> --attempt <记录ID> --outcome submitted --note "核对依据"`。仅查明未提交时才用 `not_submitted`，再运行 auto。浏览器页面变化可能导致记录不确定。平台只接受部分任务后，重试会为尚未提交的平台重新计算时间，已提交的排期不变。

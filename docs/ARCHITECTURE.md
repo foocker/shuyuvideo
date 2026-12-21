@@ -20,7 +20,7 @@
 
 封面由 [cover/](../cover/SKILL.md) 独立制作：定标题和开场钩子时选主体与短文案，保存本地图像及 `cover.json`，用 Pillow 排版。最后与视频成对交付；这一静态图片流程不依赖视频时间轴，也不会在每次构建时自动调用生图 API。
 
-平台发布由 [publish/](../publish/SKILL.md) 独立承接交付：通用层绑定用户确认的视频和封面，平台层维护各自文案与设置。当前 B 站生成本地可复制的填写页面，由用户手动上传、填写和发布；小红书、视频号后续可扩展平台资料，共用成片确认。第三方 social-auto-upload 的 [评估](../publish/references/social-auto-upload.md) 仅留作参考，当前未启用自动上传。
+[publish/](../publish/SKILL.md) 读取正式交付清单和作品发布配置，校验同一份 MP4 及底图，生成三站文案、独立封面和北京时间排期。`preview` 离线预览。最终交付的 `auto` 步骤由相邻 social-auto-upload 环境执行，分别记录 B 站、视频号、小红书投稿状态。`render` 与 `deliver --check` 保持离线。
 
 定稿前可用关键姿态或粗动画试核心镜头的解释效果。用独立的配音配置调整语速与断句，通过 `shuyu listen` 带前后句复听。关键片段的节奏、构图与声音可借复刻案例做选段对照。 [文稿契约](../writing/references/files.md) · [参考片段对照](REFERENCE-REVIEW.md)
 

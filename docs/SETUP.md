@@ -47,18 +47,16 @@ uv sync
 
 `story-animation` 是无讲解模式：默认 `narration: off`、`captions: off`、关闭讲解角色，零人声、零台词，镜头时钟无需 TTS。仅用户明确要求画外音时使用 `--narration voiceover`；该剧情变体的配音字幕需另用 `--captions on` 启用。省略 `--mode` 时，非交互调用和交互回车都默认讲解片，保留旁白和字幕。正文 Ω 默认关闭，用 `--omega on` 启用。旧作品不批量转换；明确切换时修改 BRIEF.md 并同步分镜与合成，详见 [制作选项](PRODUCTION-OPTIONS.md)。
 
-成片确认后使用独立 [发布模块](../publish/SKILL.md)：
+新片成片验收后使用[发布模块](../publish/SKILL.md)。环境和账号配置参见[三站分发说明](../publish/references/social-auto-upload.md)。
 
 ```powershell
-.\shuyu.ps1 publish init <项目> --platform bilibili
-# 编辑 films/<作品>/publish/bilibili.json
-.\shuyu.ps1 publish approve <项目> --note "用户已确认当前成片的依据"
-.\shuyu.ps1 publish build <项目> --platform bilibili
-.\shuyu.ps1 publish check <项目> --platform bilibili
 .\shuyu.ps1 publish backend
+.\shuyu.ps1 publish accounts
+.\shuyu.ps1 publish preview <项目>
+.\shuyu.ps1 publish history <项目>
 ```
 
-发布包位于 `output/<项目>/publish/bilibili/`，包括可复制的 `index.html`、纯文本及文件摘要。`approve` 只记录真实已有确认；修改视频或封面后会失效。用户打开资料页后手动上传、填写和发布，无需安装上传工具或配置命令行登录。`assist` 保留为生成同一页面的兼容入口。
+在正式发布阶段，代理执行 `shuyu publish auto <项目>` 提交定时稿。三个平台使用同一份成片。封面、排期与预览位于 `output/<项目>/publish/distribution/`，投稿记录位于 `output/distribution/history.json`。
 
 写稿与改稿使用 [writing 模块](../writing/SKILL.md)。数据工具只用 Python 标准库，参数为作品源码目录：
 

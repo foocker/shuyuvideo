@@ -34,11 +34,11 @@
     {
       "id": "publish",
       "category": "capabilities",
-      "name": "多平台成片确认与发布资料",
+      "name": "多平台成片分发",
       "status": "local_ready",
       "path": "publish/SKILL.md",
-      "documentation": "publish/references/bilibili.md",
-      "note": "共用成片与封面确认，B 站元数据检查与本地可复制填写页；用户手动上传、填写和发布，无需配置命令行账号。小红书和视频号资料待接入；social-auto-upload 仅保留评估，未启用自动投稿"
+      "documentation": "publish/references/social-auto-upload.md",
+      "note": "新片定稿后使用同一成片分发到 B 站、视频号和小红书，独立配置封面、文案、标签与排期，保留投稿记录和离线预览"
     },
     {
       "id": "cover",

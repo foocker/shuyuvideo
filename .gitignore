@@ -30,6 +30,7 @@
 *.mkv
 *.avi
 /publish/profiles.local.json
+/publish/accounts.local.json
 # Narrator API credentials remain local.
 **/.env
 **/.env.*

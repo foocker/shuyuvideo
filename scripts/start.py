@@ -58,6 +58,9 @@ def start_film(project, mode='explainer', *, title=None, omega=None, manim='auto
              f'制作模式：{MODES[mode]}。{sound_choice}\n\n' + body)
     film.parent.mkdir(parents=True, exist_ok=True)
     film.mkdir(exist_ok=False)
+    brief += (f'\n## 成片分发\n\n按 publish/SKILL.md 准备本片 publish/distribution.json，'
+              f'核对生成内容声明、三站文案、封面与时间。用 shuyu publish preview {project} 检查。'
+              f'正式交付时由代理执行 shuyu publish auto {project}，同一份成片分别定时投稿。\n')
     (film / 'BRIEF.md').write_text(brief, encoding='utf-8')
     (film / 'DIRECTION.md').write_text(direction, encoding='utf-8')
     if mode == 'explainer' and narration == 'voiceover':

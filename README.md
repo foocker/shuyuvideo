@@ -13,7 +13,7 @@
 
 每部新制作或修改的影片固定交付 **视频 MP4 + 封面 JPG**。封面采用一个视觉主体、一句短钩子，随作品独立设计；已有成片可单独补图，无需重新渲染。
 
-新作品的源文件和视频文件只留本地，Git 不再默认增加 MP4。首页 GIF 保持精选，不按作品数量持续追加。发布到平台使用 [publish 模块](publish/SKILL.md)：生成可复制的 B 站资料页，由用户手动上传、填写和发布。
+新作品的源文件和视频文件只留本地，Git 不再默认增加 MP4。首页 GIF 保持精选。新片定稿后使用[三站自动分发](publish/SKILL.md)，同一 MP4 分别配文、配图和排期。`shuyu publish preview <项目>` 离线预览，`shuyu publish auto <项目>` 实际提交。
 
 ## 作品预览
 
@@ -40,7 +40,7 @@
 | [character/](character/README.md) | Ω、火柴人、墨影：独立角色动作库，可按时间取样、导出透明素材 | [角色目录](character/README.md) |
 | [writing/](writing/SKILL.md) | 科普口播构思、改稿、文风反馈与配音输入导出 | [文件与命令](writing/references/files.md) · [候选改稿案例](examples/writing/EDITING.md) |
 | [cover/](cover/SKILL.md) | 简洁封面设计、本地排版、手机图与视频/图片成对交付 | [配置与命令](cover/references/files.md) |
-| [publish/](publish/SKILL.md) | B 站发布资料、文件一致性检查与本地复制页面 | [填写方式与字段](publish/references/bilibili.md) |
+| [publish/](publish/SKILL.md) | 三站定时分发、预览和投稿记录 | [分发设置与故障恢复](publish/references/social-auto-upload.md) |
 | `studies/`（本地） | 好视频的拆解：原片、字幕、抽帧、表达方法 | 本地 `studies/production-guide.md` |
 | [math/](math/README.md) | Astra 数学讲解片段：简报 → 数学依据 → 分镜 → Manim → 审核 | `.\shuyu.ps1 math doctor` |
 | [sound/](sound/README.md) | 配音、Freesound 音效选材与下载、混音和响度测量 | [音效 skill](sound/SKILL.md) |
