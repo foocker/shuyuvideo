@@ -3,18 +3,32 @@
   "private": true,
   "description": "ShuYu video workspace: shared dependencies, project commands and production assets",
   "scripts": {
+    "studio": "node studio/launch.mjs",
+    "studio:build": "node studio/build.mjs",
+    "studio:check": "tsc -p studio && python -X utf8 -m unittest discover -s studio -p test_*.py",
+    "studio:smoke": "node studio/launch.mjs --smoke",
     "shuyu": "python scripts/shuyu.py",
     "doctor": "python scripts/shuyu.py doctor",
     "test": "python scripts/shuyu.py test",
     "layout": "python scripts/shuyu.py layout"
   },
   "dependencies": {
+    "@openai/codex": "0.156.1",
+    "@openai/codex-sdk": "0.156.1",
+    "esbuild": "0.25.12",
     "gsap": "3.14.2",
     "katex": "0.16.22",
     "three": "0.181.2",
-    "three-mesh-bvh": "0.9.17",
-    "esbuild": "0.25.12",
-    "@openai/codex": "0.156.1",
-    "@openai/codex-sdk": "0.156.1"
+    "three-mesh-bvh": "0.9.17"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "electron": "45.8.2",
+    "lucide-react": "0.577.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "5.9.3"
   }
 }

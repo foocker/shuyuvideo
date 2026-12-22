@@ -42,6 +42,14 @@ class FilmClockTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Unknown scene'):
             film_clock.select(clock, '3')
 
+    def test_legacy_caption_tuples_use_the_same_audio_offset(self):
+        self.write('captions', [[.25, 1.5, '纸带']])
+        clock = film_clock.resolve(self.base)
+        self.assertEqual(clock['tracks']['captions'], [dict(start=3.25, end=4.5, text='纸带')])
+        self.write('captions', [[1, 2]])
+        with self.assertRaisesRegex(ValueError, 'caption tuple'):
+            film_clock.resolve(self.base)
+
     def test_incomplete_timeline_and_missing_anchors_fail(self):
         self.write('sound-cues', [{'anchor': 'missing'}])
         with self.assertRaisesRegex(ValueError, 'Unresolved'):

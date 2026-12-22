@@ -1,5 +1,7 @@
 # 数语视频与动画
 
+Windows 可双击 [Studio.cmd](Studio.cmd) 或在本目录运行 `npm run studio` 打开本地桌面工作台。用同一部作品的选题本、稿件、成片、音乐和复盘记录进行创作。首次安装、功能范围和数据位置见 [数语 Studio](studio/README.md)。
+
 数学科普视频的制作仓库：研究好的视频，积累风格、角色和镜头，核对数学依据，再合成成片。开工可选 **讲解模式** 或 **无讲解模式（剧情动画）**。无讲解模式默认零人声、零台词、无配音字幕，以故事、动作、音乐和非人声音效推进；只有用户明确要求时才制作画外音剧情变体。Manim 按镜头需要选择。
 
 首次使用看 [安装与命令](docs/SETUP.md)；制作前看 [能力选择](docs/PRODUCTION-OPTIONS.md) 和 [口播稿](docs/NARRATION.md)；引擎分工看 [架构](docs/ARCHITECTURE.md)，交付要求统一在 [验证](docs/VALIDATION.md#交付核对)。

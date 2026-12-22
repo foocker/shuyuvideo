@@ -102,8 +102,15 @@ def resolve(folder):
         if row['anchor'] not in anchors:
             raise ValueError(f"Unresolved sound anchor: {row['anchor']}")
         return anchors[row['anchor']] + row.get('offset', 0)
+    captions = read(folder, 'captions', [])
+    # Some early films store caption intervals as [start, end, text].
+    for index, row in enumerate(captions):
+        if isinstance(row, list):
+            if len(row) != 3 or not isinstance(row[2], str):
+                raise ValueError(f'Invalid caption tuple at index {index}')
+            captions[index] = dict(start=row[0], end=row[1], text=row[2])
     for name, rows, shift in [('voice', voice.get('lines', []), offset),
-                               ('captions', read(folder, 'captions', []), layers.starts.get('captions', offset))]:
+                               ('captions', captions, layers.starts.get('captions', offset))]:
         track(name, rows, shift, lambda r:r['start'], lambda r:r['end'])
     track('guide', read(folder, 'guide-cues', []), layers.starts.get('guide', offset), lambda r:r['at'])
     track('sound', read(folder, 'sound-cues', []), offset, cue_time)
