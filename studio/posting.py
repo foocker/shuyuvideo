@@ -30,8 +30,8 @@ def records(key):
     # The submit process holds the writer lock and atomically replaces this file.
     ledger = inside(config()['outputRoot']) / 'distribution/history.json'
     rows = dist.summary(dist.history(ledger), key)
-    return [{k: r.get(k) for k in ('id', 'platform', 'state', 'schedule', 'reason', 'receipt', 'resolution')}
-            for r in rows[::-1]]
+    fields = ('id', 'platform', 'state', 'schedule', 'reason', 'receipt', 'resolution', 'collection')
+    return [{k: r[k] for k in fields if k in r} for r in rows[::-1]]
 
 
 def settings(key, src, path):
@@ -46,7 +46,10 @@ def settings(key, src, path):
         fields.pop('ai')
         form[name] = dict(time=base['time'], covers={}, **fields)
         form[name].update(saved.get(name, {}))
-    return dict(form=form, revision=version(path), accounts=dist.aliases(),
+    accounts = dist.aliases()
+    return dict(form=form, revision=version(path), accounts=accounts,
+                defaultCollection=defaults['platforms']['tencent'].get('collection'),
+                collectionList=dist.cached_collections(accounts.get('tencent')),
                 installed=defaults['runtime_found'] and (dist.SAU/'sau_commands/distribute.py').is_file(),
                 enabled=defaults.get('enabled') is True, posts=records(key))
 
@@ -117,6 +120,8 @@ def run(req, src, out):
         return records(key)
     if op == 'posting-settings':
         return settings(key, src, path)
+    if op == 'posting-collections':
+        return dist.refresh_collections()
     if op == 'posting-login':
         return login(req['platform'], req['alias'])
     if op == 'posting-account':

@@ -110,7 +110,8 @@ def edition(name, settings, copy, ai):
             raise ValueError('视频号短标题须为 7 到 15 字，避免平台过滤标点')
         result['short_title'] = short
         collection = settings.get('collection')
-        if collection is not None and (not isinstance(collection, str) or not collection.strip()):
+        if collection is not None and (not isinstance(collection, str) or not collection.strip()
+                                       or collection != collection.strip() or re.search(r'[\r\n]', collection)):
             raise ValueError('视频号合集须为已有合集名称')
         result['collection'] = collection
     return result

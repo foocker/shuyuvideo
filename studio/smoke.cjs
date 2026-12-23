@@ -75,6 +75,10 @@ async function test() {
       await wait('innerWidth <= 1010')
       await exec("document.querySelector('.platforms button:last-of-type').click()")
       await wait("document.querySelector('.platforms button:last-of-type.on')")
+      await wait("document.querySelector('#pub-collection')")
+      assert(await exec("!!document.querySelector('#pub-collection option[value=\"name:数学科普\"]')"))
+      assert(await exec("!!document.querySelector('#pub-collection option[value=\"\"]')"))
+      await exec("document.querySelector('.pub-collection').scrollIntoView({block:'center'})")
       assert(await exec(`(() => {
         const area = document.querySelector('.pub-scroll')
         const preview = document.querySelector('.pub-preview').getBoundingClientRect()

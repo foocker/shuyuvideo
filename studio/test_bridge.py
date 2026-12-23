@@ -90,6 +90,24 @@ class StudioTests(unittest.TestCase):
             self.call(op,value=payload)
             self.assertEqual(self.call('open')[op], payload)
 
+    def test_collection_editor_defaults_and_saves_without_upload(self):
+        import posting
+        with patch.object(posting.dist, 'worker') as worker, patch.object(posting.dist, 'aliases', return_value={}):
+            info = self.call('posting-settings')
+            form = info['form']
+            self.assertEqual(form['tencent']['collection'], '数学科普')
+            self.assertNotIn('collection', form['bilibili'])
+            self.assertIsNone(info['collectionList'])
+            for name in ['线性代数', None]:
+                form['tencent']['collection'] = name
+                self.call('posting-save', form=form, revision=info['revision'])
+                info = self.call('posting-settings')
+                self.assertEqual(info['form']['tencent']['collection'], name)
+            form['tencent']['collection'] = '  '
+            with self.assertRaisesRegex(ValueError, '视频号合集'):
+                self.call('posting-save', form=form, revision=info['revision'])
+            worker.assert_not_called()
+
     def test_retired_posts_and_metrics_stay_in_local_archive_only(self):
         ledger = self.root / 'output/distribution/history.json'
         ledger.parent.mkdir(parents=True)

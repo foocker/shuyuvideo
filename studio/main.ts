@@ -27,6 +27,7 @@ const ops = new Set([
   'preview',
   'publish',
   'posting-settings',
+  'posting-collections',
   'posting-history',
   'posting-save',
   'posting-cover',
@@ -255,7 +256,8 @@ ipcMain.handle('studio', async (event, op: string, params: Record<string, unknow
       if (ready.length && targets.every((n) => ['ready', 'skipped'].includes(result.checks[n].state))) {
         const detail = ready.map((n) => {
           const job = result.jobs[n]
-          return names[n] + '  ·  ' + job.account + '  ·  ' + job.schedule.slice(0,16).replace('T',' ') + '\n' + job.title
+          const collection = n === 'tencent' ? '  ·  ' + (job.collection ? '合集「' + job.collection + '」' : '不加入合集') : ''
+          return names[n] + '  ·  ' + job.account + '  ·  ' + job.schedule.slice(0,16).replace('T',' ') + collection + '\n' + job.title
         }).join('\n\n')
         reviews.set(key, { token: result.review, params, detail })
       }

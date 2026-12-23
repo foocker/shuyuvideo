@@ -15,6 +15,7 @@ def main(argv=None):
     commands = parser.add_subparsers(dest='action', required=True)
     commands.add_parser('backend', help='查看上传环境与默认设置')
     accounts = commands.add_parser('accounts', help='检查平台登录状态')
+    commands.add_parser('collections', help='联网刷新当前视频号的合集列表，不投稿')
     preview = commands.add_parser('preview', help='生成离线预览')
     auto = commands.add_parser('auto', help='提交定时投稿')
     history = commands.add_parser('history', help='查看作品投稿记录')

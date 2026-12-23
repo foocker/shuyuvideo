@@ -46,6 +46,42 @@ def account(name):
     return value
 
 
+def collection_cache():
+    return inside(Path(config()['outputRoot']) / 'distribution/tencent-collections.json')
+
+
+def valid_names(names):
+    return isinstance(names, list) and all(isinstance(n, str) and n.strip() for n in names)
+
+
+def cached_collections(alias):
+    path = collection_cache()
+    if alias and path.is_file():
+        try:
+            cache = read(path)
+            if (isinstance(cache, dict) and cache.get('account') == alias
+                    and isinstance(cache.get('updated'), str) and valid_names(cache.get('collections'))):
+                return cache
+        except (OSError, ValueError):
+            pass  # A missing or unreadable cache must not prevent offline editing.
+    return None
+
+
+def refresh_collections():
+    path = collection_cache()
+    with project_lock(path.parent / '.lock'):
+        alias = account('tencent')
+        report = worker('collections', {'platform': 'tencent', 'account': alias})
+        names = report.get('collections')
+        if report.get('state') != 'ready' or not valid_names(names):
+            raise ValueError(report.get('reason') or '请更新视频号上传工具后刷新合集')
+        if account('tencent') != alias:
+            raise ValueError('视频号账号已更换，请重新刷新合集')
+        result = dict(account=alias, collections=names, updated=now().isoformat())
+        cover.write_json(path, result)
+        return result
+
+
 def choose_date(settings, current, occupied, requested=None):
     """Roll the whole batch forward. Allow an extra hour to upload the movie."""
     start = date.fromisoformat(requested) if requested else current.date()
@@ -73,8 +109,8 @@ def preview_page(plan, target):
         tags = ' '.join(f'<span>#{escape(t)}</span>' for t in job['tags'])
         note = {'bilibili': f'分区 {job.get("tid")}', 'tencent': f'短标题　{job.get("short_title")}'}[name]
         declaration = ('简介披露 AI 生成' if name == 'bilibili' else '含 AI 生成内容') if job['ai'] else '不添加 AI 标注'
-        if job.get('collection'):
-            declaration += ' · 合集 ' + job['collection']
+        if name == 'tencent':
+            declaration += ' · 合集 ' + (job.get('collection') or '不加入合集')
         cards.append(f'<article><header>{NAMES[name]} <b>{job["schedule"][11:16]}</b></header>'
                      f'<small>{escape(job["account"])} · {escape(note)}</small><figure>{images}</figure>'
                      f'<h2>{escape(job["title"])}</h2><p>{escape(job["description"])}</p>'
@@ -167,6 +203,8 @@ def attempt(job, project, target, ledger, records):
     result = {'id': uuid.uuid4().hex, 'project': project, 'started': now().isoformat(),
               'plan': str(target / 'plan.json'), 'state': 'sending',
               **{k: job[k] for k in ('platform', 'account', 'sha256', 'schedule')}}
+    if name == 'tencent':
+        result['collection'] = job.get('collection')
     records.append(result)
     cover.write_json(ledger, records)  # Durable reservation before anything can leave the machine.
     try:
@@ -188,6 +226,8 @@ def attempt(job, project, target, ledger, records):
 
 def run(args):
     action = args.action
+    if action == 'collections':
+        return {'ok': True, **refresh_collections()}
     names = list(NAMES)
     if getattr(args, 'platform', None) is not None:
         require_target(args.platform)

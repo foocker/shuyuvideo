@@ -7,6 +7,7 @@
 ```powershell
 .\shuyu.ps1 publish backend
 .\shuyu.ps1 publish accounts
+.\shuyu.ps1 publish collections
 .\shuyu.ps1 publish preview <项目>
 .\shuyu.ps1 publish auto <项目> --dry-run
 .\shuyu.ps1 publish history <项目>
@@ -34,6 +35,7 @@
   "tencent": {
     "title": "一块花砖能转多少度？",
     "short_title": "花砖里的对称规则",
+    "collection": "数学科普",
     "description": "沿两个方向重复的花纹，为什么只有 17 类对称规则？",
     "tags": ["数学科普", "对称"]
   }
@@ -41,7 +43,9 @@
 ```
 
 - 两站都能设置 `time`（例如 `"20:00"`）、`title`、`description`、`tags`、`covers`。封面路径相对本片源目录，禁止越界。B 站为 `{"cover":"assets/cover/bili.jpg"}`，16∶9。视频号为 `{"landscape":"assets/cover/wx-wide.jpg","portrait":"assets/cover/wx-tall.jpg"}`，4∶3 和 3∶4。省略时用现有底图与文字重排，已烘焙的整图保留完整内容。
-- B 站默认自制，分区 201 取自上传端科学科普常量，必要时覆盖 `tid`。本流程不发布转载。视频号可填现有合集 `collection`，短标题采用 7 到 15 字。标签为 1 到 10 个不重复的名称，不带井号和逗号。
+- B 站默认自制，分区 201 取自上传端科学科普常量，必要时覆盖 `tid`。本流程不发布转载。视频号短标题采用 7 到 15 字。标签为 1 到 10 个不重复的名称，不带井号和逗号。
+- 视频号省略 `collection` 时默认归入「数学科普」。指定已有合集的完整名称可覆盖默认值，设为 `null` 表示不加入合集。此设置仅适用于新投稿。修改发布稿不会改变既有预约。
+- `shuyu publish collections` 或 Studio「刷新合集」通过相邻上传环境的 `sau_commands.distribute collections` 只读获取当前视频号的合集。名称和账号别名缓存在 `output/distribution/tencent-collections.json`。离线预览不联网。正式投稿在视频上传完成后选中唯一同名合集，发表前再核对，找不到或重名时停止提交。
 - `ai` 按本片实际情况填写。默认按数语合成配音影片处理。启用后视频号选择含 AI 生成内容，缺少相应入口会阻止提交。B 站当前仅支持简介披露，不提供网页专属创作声明控件。若稿件需要平台专属声明且无法表达，先停下解决。
 - 平台文案以本片的 `publish/distribution.json` 为准。缺失字段由封面标题和旁白开头补齐。无旁白动画建议单独编写各站简介。
 

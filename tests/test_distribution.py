@@ -92,6 +92,37 @@ class DistributionTests(unittest.TestCase):
                 with Image.open(file['path']) as image:
                     self.assertEqual(image.size, editions.SIZES[name][kind])
 
+    def test_tencent_collection_default_override_and_opt_out(self):
+        tokens = set()
+        for spec, expected in [({}, '数学科普'), ({'collection': '线性代数'}, '线性代数'), ({'collection': None}, None)]:
+            self.save(self.source / 'publish/distribution.json', {'tencent': spec})
+            result = self.run_action('preview')
+            plan = dist.read(Path(result['plan']))
+            tokens.add(dist.review_id(plan, {}))
+            self.assertEqual(plan['jobs']['tencent']['collection'], expected)
+            self.assertNotIn('collection', plan['jobs']['bilibili'])
+            self.assertIn(expected or '不加入合集', Path(result['page']).read_text(encoding='utf-8'))
+        self.assertEqual(len(tokens), 3)
+        self.assertFalse(self.calls)
+        self.run_action(platform='tencent')
+        self.assertIsNone(self.run_action('history')['records'][0]['collection'])
+        self.save(self.source / 'publish/distribution.json', {'tencent': {'collection': '数学科普'}})
+        self.assertEqual(self.run_action(platform='tencent')['results']['tencent']['state'], 'skipped')
+        self.assertEqual(len(self.calls), 1)
+
+    def test_collections_cache_is_offline_and_scoped_to_account(self):
+        with patch.object(dist, 'worker', return_value={'state':'ready','collections':['数学科普','黎曼']}) as read:
+            self.assertIsNone(dist.cached_collections('test'))
+            self.assertTrue(dist.run(Namespace(action='collections'))['ok'])
+            self.assertEqual(dist.cached_collections('test')['collections'], ['数学科普','黎曼'])
+            self.assertIsNone(dist.cached_collections('other'))
+            read.assert_called_once_with('collections', {'platform':'tencent','account':'test'})
+            read.return_value = {'state': 'blocked', 'reason': '登录失效'}
+            with self.assertRaisesRegex(ValueError, '登录失效'):
+                dist.refresh_collections()
+            self.assertEqual(dist.cached_collections('test')['collections'], ['数学科普','黎曼'])
+        self.assertFalse(self.ledger.exists())
+
     def test_bad_metadata_stops_before_any_network(self):
         for spec in [{'title': '字'*81}, {'tags': ['重复', '重复']}, {'tim': '19:00'},
                      {'covers': {'cover': '../bad.png'}}]:

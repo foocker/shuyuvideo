@@ -110,6 +110,14 @@
 .pub-login .line {
   margin-top: 8px;
 }
+.pub-collection {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+.pub-collection > small {
+  color: #914317;
+}
 .pub-cover,
 .pub-log {
   border-top: 1px solid var(--line);
