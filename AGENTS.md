@@ -4,7 +4,8 @@
 
 ## 制作与验收
 
-- 新讲解片用普通 Markdown 磨稿，逐段停顿、语速与纠音可放 `voice-plan.json`。修音后用 `shuyu listen` 带上下文回听，记录采用的读法及取舍。
+- 新讲解片用普通 Markdown 磨稿，逐段停顿、语速与纠音可放 `voice-plan.json`。修音后用 `shuyu listen` 生成本地上下文试听页，记录采用的读法及取舍。
+- 当前 Codex 接口不支持音频输入。制作、纠音、混音和验收时，禁止调用 `audio()`、返回 `input_audio` 或把音频附件、音频 URL、Base64 音频发给聊天模型。用 Studio「本地检测」、FFmpeg / ffprobe 和词时间检查配音，必要时用已有的本地语音识别核对转写。只回传文字结果和时间点。术语读音、重音和听感留给本地回听确认，未听审时记录“仅测量，未试听”。详见[上下文试听](sound/README.md#上下文试听)。
 - 复刻经验用于新片时，从新片的解释或叙事问题选择参考片段。按 [参考片段对照](docs/REFERENCE-REVIEW.md) 比较时间点、构图、动作、配音与声音，试成一段后在 `retro.json` 记录改法和结果。
 
 - 先读本轮要求和作品 `BRIEF.md`，按 [制作选项](docs/PRODUCTION-OPTIONS.md) 选择 `mode: explainer | story-animation`（讲解 / 无讲解），再落实 `omega`、`manim`、`narration` 与 `captions`。新作品可用 `shuyu start` 创建对应简报与分镜模板。新知识讲解默认 `explainer`、`omega: off`、`manim: auto`、`narration: voiceover`、`captions: on`。已确认的选择直接沿用，无需逐项询问。正文只在明确启用时加入 Ω。
@@ -29,7 +30,7 @@
 - 用户要求保留每部作品及不同完成方案的最终视频，以便以后选择。修改已完成成片前先保存独立版本；同一作品的完成方案放在 `output/<项目>/renders/versions/`，用版本号与简短说明命名，并维护本地索引。不能覆盖唯一的历史成片，也不以试听片段代替完整版本。
 - 用户希望逐步积累音频素材。可复用素材登记在 `sound/library/`，记录本地文件、曲风、来源、作者、许可证、适用场景与具体作品的反馈；不要把某一作品不合适误记成全局禁用。
 - 新影片的作品源文件、视频文件与发布资料只留本地，不默认复制或推送 MP4；已经跟踪的历史成片保留。README 仅精选少量 GIF，不随每部新片持续追加；其余作品可用文字或平台链接登记。详见 `public/README.md`。
-- 后续数语新片定稿并完成交付验收后，默认按 [publish/](publish/SKILL.md) 由代理完成三站分发。先为同一份 MP4 独立准备各站标题、简介、标签和声明，执行 `shuyu publish preview <项目>` 检查横竖封面及时间，然后执行 `shuyu publish auto <项目>` 提交定时投稿，查看 history 并报告各站结果。北京时间 B 站 19:30、视频号 20:00、小红书 21:30，时间不足整组顺延。无需用户手动投稿。遵循当次发布范围，不自动补发历史作品、发样片或把单纯测试、仅制作预览当作投稿。回执不明先核对再处理。
+- 后续数语新片定稿并完成交付验收后，默认按 [publish/](publish/SKILL.md) 仅向 B 站和视频号分发。先为同一份 MP4 独立准备各站标题、简介、标签和声明，执行 `shuyu publish preview <项目>` 检查横竖封面及时间，然后执行 `shuyu publish auto <项目>` 提交定时投稿，查看 history 并报告各站结果。北京时间 B 站 19:30、视频号 20:00，时间不足整组顺延。无需用户手动投稿。遵循当次发布范围，不自动补发历史作品、发样片或把单纯测试、仅制作预览当作投稿。回执不明先核对再处理。
 - Node 依赖只改根 `package.json` / `package-lock.json`。公共 Python 范围维护在根 `requirements*.txt`；另有 `envs/manim/` 的 uv 渲染环境与锁文件，具体选择见 [安装说明](docs/SETUP.md)。不新增模块私有环境。
 - 字体来源与许可用 `style/fonts.json`，本机路径用忽略的 `workspace.local.json`；生成子集用 `scripts/font_assets.py`。作品包中的字体是离线构建副本，不是新的权威来源。
 - 新项目的 HyperFrames 版本由注册表选择。历史作品保留已验证版本，升级时单独验证。

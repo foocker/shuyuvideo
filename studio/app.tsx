@@ -15,11 +15,11 @@ import {
   LoaderCircle,
   X,
   Film as FilmIcon,
+  PanelsTopLeft,
   RefreshCw,
 } from 'lucide-react'
 import {
   api,
-  labels,
   message,
   type Project,
   type Film,
@@ -33,12 +33,19 @@ import {
 import { Player } from './Player'
 import { Assistant } from './Assistant'
 import { Editor } from './Editor'
-import { Create, Assets, Publish, Metrics } from './Panels'
+import { Create, Assets, Metrics } from './Panels'
+import { Publish } from './Publishing'
 import './style.css'
+import './story.css'
+import './publishing.css'
+import { Storyboard } from './Storyboard'
+import { useBoard } from './useBoard'
+import { manuscriptPosition, type Jump, type Mark } from './boardModel'
 
 const nav = [
   ['ideas', '选题', Lightbulb],
   ['script', '文稿', FileText],
+  ['board', '分镜', PanelsTopLeft],
   ['edit', '剪辑', Clapperboard],
   ['assets', '素材', Library],
   ['publish', '发布', Send],
@@ -63,12 +70,22 @@ function App() {
   const [metrics, setMetrics] = useState<Project['metrics']>({})
   const [picture, setPicture] = useState<Picture>(freshPicture),
     [music, setMusic] = useState<AudioItem>()
-  const [initial, setInitial] = useState(0)
+  const [initial, setInitial] = useState(-1)
+  const [locate, setLocate] = useState('')
+  const [jump, setJump] = useState<Jump>()
+  const [pauseRequest, editPause] = useState<{ at: number }>()
+  const [postingDirty, setPostingDirty] = useState(false)
+  const [epoch, reopen] = useState(0)
+  const [request, setRequest] = useState<{ value: string }>()
+  const b = useBoard(p, epoch, notify)
+  const occupied = busy || b.busy
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const film = films.find((f) => f.id === p?.id)
   const doc = p?.docs[kind]
-  const dirty = !!doc && (draft !== doc.text || JSON.stringify(metrics) !== JSON.stringify(p?.metrics))
+  const dirty = (view === 'publish' && postingDirty) || (!!doc && (draft !== doc.text || JSON.stringify(metrics) !== JSON.stringify(p?.metrics)))
   const isDoc = ['ideas', 'script', 'review'].includes(view)
+  const cueId = kind === 'script' ? manuscriptPosition(draft, range[0]) : ''
+  const related = cueId && b.plan?.shots.find((s) => s.cues.includes(cueId))
   function notify(s: string) {
     clearTimeout(timer.current)
     setToast(s)
@@ -85,16 +102,16 @@ function App() {
       setBusy('')
     }
   }
-  function leave() {
-    if (busy || waiting) {
+  function leave(project = true) {
+    if (occupied || waiting) {
       notify('请等待当前任务完成，或先停止生成。')
       return false
     }
-    return !dirty || confirm('放弃当前未保存的修改？')
+    return !(dirty || (project && b.dirty)) || confirm('放弃当前未保存的修改？')
   }
   async function load(id: string, force?: View) {
     const next = await api<Project>('open', { id })
-    const where = force || (next.video ? 'edit' : 'ideas')
+    const where = force || (next.video ? 'edit' : next.clock ? 'board' : 'ideas')
     const k =
       where === 'script'
         ? next.docs.script
@@ -104,12 +121,17 @@ function App() {
           ? 'review'
           : 'ideas'
     setP(next)
+    reopen((v) => v + 1)
+    setRequest(undefined)
+    setJump(undefined)
+    editPause(undefined)
     setKind(k)
     setDraft(next.docs[k]!.text)
     setView(where)
     setMetrics(next.metrics)
     setPicture(freshPicture)
-    setInitial(0)
+    setInitial(-1)
+    setLocate('')
     setRange([0, 0])
     setMusic(undefined)
     localStorage.setItem('recent', id)
@@ -126,12 +148,13 @@ function App() {
   useEffect(() => {
     job('正在打开工作区', () => refresh())
   }, [])
-  useEffect(() => window.studio.dirty(dirty), [dirty])
+  useEffect(() => window.studio.dirty(dirty || b.dirty || !!b.busy), [dirty, b.dirty, b.busy])
   useEffect(() => {
     const shortcut = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault()
-        if (isDoc && dirty && !busy) save()
+        if (isDoc && dirty && !occupied) save()
+        if (view === 'board' && !occupied) b.save()
       }
       if (e.key === 'Escape' && !busy) {
         setCreating(false)
@@ -141,8 +164,10 @@ function App() {
     window.addEventListener('keydown', shortcut)
     return () => window.removeEventListener('keydown', shortcut)
   })
-  function change(next: View, k?: Kind, position?: number) {
-    if (!p || !leave()) return
+  function change(next: View, k?: Kind, position?: number, mark?: Mark) {
+    if (!p || !leave(false)) return
+    setJump(mark ? { key: Date.now(), mark } : undefined)
+    setLocate(next === 'script' && view === 'board' && k !== 'direction' ? b.active?.cues[0] || '' : '')
     const target =
       k ||
       (next === 'script' ? (p.docs.script ? 'script' : 'direction') : next === 'review' ? 'review' : 'ideas')
@@ -288,7 +313,7 @@ function App() {
           )}
           <strong>
             {film?.title || '数语 Studio'}
-            {dirty ? ' ·' : ''}
+            {dirty || b.dirty ? ' ·' : ''}
           </strong>
           {film && (
             <button
@@ -299,10 +324,10 @@ function App() {
             </button>
           )}
           <div className="spacer" />
-          {busy ? (
+          {occupied ? (
             <span className="line task">
               <LoaderCircle className="spin" />
-              {busy}
+              {occupied}
             </span>
           ) : (
             <small className="local">本地工作区</small>
@@ -331,16 +356,48 @@ function App() {
               <div className="content column" inert={!!busy}>
                 {view === 'edit' && (
                   <Player
+                    key={p.id}
                     p={p}
                     initial={initial}
                     focus={setPicture}
                     music={music}
                     removeMusic={() => setMusic(undefined)}
-                    busy={!!busy}
+                    busy={!!occupied || waiting}
                     job={job}
                     notify={notify}
                     added={(item) =>
-                      setP({ ...p, versions: [item, ...p.versions.filter((x) => x.url !== item.url)] })
+                      setP(
+                        (current) =>
+                          current && {
+                            ...current,
+                            versions: [item, ...current.versions.filter((x) => x.url !== item.url)],
+                          },
+                      )
+                    }
+                    board={b}
+                    jump={jump}
+                    pauseRequest={pauseRequest}
+                    clearPause={() => editPause(undefined)}
+                    openBoard={(key, design) => {
+                      if (key) b.choose(key, design ? 'design' : 'marks')
+                      else b.setPanel('marks')
+                      change('board')
+                    }}
+                  />
+                )}
+                {view === 'board' && (
+                  <Storyboard
+                    key={p.id}
+                    board={b}
+                    p={p}
+                    notify={notify}
+                    discuss={(s) => {
+                      setRight(true)
+                      setRequest({ value: s })
+                    }}
+                    jump={(t, m) => change('edit', undefined, t, m)}
+                    write={() =>
+                      change('script', b.data?.origin === '导演稿分镜表' ? 'direction' : undefined)
                     }
                   />
                 )}
@@ -358,11 +415,14 @@ function App() {
                 )}
                 {view === 'publish' && (
                   <Publish
+                    key={p.id}
                     p={p}
                     film={film}
                     job={job}
                     notify={notify}
-                    busy={!!busy || waiting}
+                    busy={!!occupied || waiting}
+                    boardDirty={b.dirty}
+                    markDirty={setPostingDirty}
                     refresh={() => refresh(p.id, 'publish')}
                   />
                 )}
@@ -385,6 +445,15 @@ function App() {
                     }}
                     save={save}
                     onSelect={setRange}
+                    locate={locate}
+                    showBoard={
+                      related
+                        ? () => {
+                            b.choose(related.id, 'design')
+                            change('board')
+                          }
+                        : undefined
+                    }
                     notify={notify}
                     jump={(t) => change('edit', undefined, t)}
                     importDoc={() =>
@@ -417,6 +486,10 @@ function App() {
                 body={draft}
                 range={range}
                 picture={picture}
+                board={b}
+                request={request}
+                jump={(mark) => change('edit', undefined, mark.at - (b.data?.offset || 0), mark)}
+                editPause={(at) => { if (!occupied) editPause({ at }) }}
                 apply={apply}
                 waiting={waiting}
                 onWaiting={setWaiting}

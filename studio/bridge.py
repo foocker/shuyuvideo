@@ -7,19 +7,27 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from urllib.parse import urlparse
+from urllib.request import url2pathname
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / d) for d in ('scripts', 'writing')]
+sys.path[:0] = [str(ROOT / d) for d in ('scripts', 'writing', 'sound', 'publish', 'cover')]
+import audio_state
 import film_clock
+import handoff
 import manuscript
+import outline
+import storyboard
+import spoken
+import targets
 from start import start_film
 from workspace import config, inside, projects, output_dir, project_lock
 
 DOCS = {'ideas': 'IDEAS.md', 'brief': 'BRIEF.md', 'script': 'SCRIPT.md',
         'direction': 'DIRECTION.md', 'review': 'STUDIO-REVIEW.md'}
 ID = re.compile(r'[a-z0-9][a-z0-9_-]{0,79}')
-MEDIA = {'.jpg', '.jpeg', '.png', '.webp', '.mp4', '.mp3', '.wav', '.ogg', '.m4a'}
+MEDIA = storyboard.STILL | storyboard.VIDEO | storyboard.AUDIO
 
 
 def local(base, relative):
@@ -149,13 +157,64 @@ def visuals(src):
     items = []
     base = local(src, 'assets')
     for path in sorted(base.rglob('*')):
-        if path.suffix.lower() not in {'.jpg', '.jpeg', '.png', '.webp', '.mp4'}:
+        if path.suffix.lower() not in storyboard.STILL | storyboard.VIDEO:
             continue
         url = media(base, path)
         if url:
             items.append({'title': path.relative_to(base).as_posix(), 'url': url,
-                          'category': '视频' if path.suffix.lower() == '.mp4' else '图片'})
+                          'category': '视频' if path.suffix.lower() in storyboard.VIDEO else '图片'})
     return items
+
+
+def recordings(folder, clock, prepared=None):
+    """Use local, verified takes only. Planning remains available during a rewrite."""
+    if not clock or not clock['tracks']['voice']:
+        return [], ''
+    try:
+        timings = data(local(folder, 'voice-timings.json'))
+        # Some old builders keep the recordings only in the offline package. Use
+        # that package only if no source clip exists AND both inputs still match.
+        if prepared and prepared.is_dir() and not any(local(folder, r['file']).exists() for r in timings['lines']):
+            manuscript.check_if_managed(folder)
+            if (timings == data(local(prepared, 'voice-timings.json')) and
+                    data(local(folder, 'narration.json')) == data(local(prepared, 'narration.json'))):
+                folder = prepared
+        tracks = []
+        shift = clock.get('mixOffset', 0)
+        for row in timings['lines']:
+            path = local(folder, row['file'])
+            if not path.is_file() or path.suffix.lower() not in storyboard.AUDIO:
+                raise ValueError('找不到配音文件')
+            local(folder, path.with_suffix('.json'))
+            words = [{**w, 'start':w['start']+shift, 'end':w['end']+shift} for w in row.get('words', [])]
+            tracks.append(dict(id=row['id'], start=row['start'] + shift, end=row['end'] + shift,
+                               words=words, text=row.get('text', ''), path=path))
+        audio_state.validate_voice(folder, timings)
+        return tracks, ''
+    except (ValueError, TypeError, OSError, KeyError, AttributeError):
+        return [], '配音文件不完整，或文稿、语音与时钟不同步。已停用逐句配音，请同步文稿并检查录音。'
+
+
+def production_board(src, entry, out, key):
+    folder = out if entry.get('build') else src
+    try:
+        clock = film_clock.resolve(folder)
+    except (ValueError, TypeError, OSError, KeyError):
+        clock = None
+    docs = {name:document(src, out, name) for name in ('ideas', 'direction')}
+    if (src/'SCRIPT.md').exists() or (src/'.writing.json').exists():
+        docs['script'] = document(src, out, 'script')
+    gallery = visuals(src)
+    sounds = assets()
+    for item in gallery + sounds:
+        item['path'] = Path(url2pathname(urlparse(item['url']).path))
+        if 'id' in item:
+            item['id'] = 'audio-' + item['id']
+        else:
+            item['id'] = 'visual-' + hashlib.sha256(item['title'].encode()).hexdigest()[:22]
+    tracks, warning = recordings(folder, clock, local(out, 'project'))
+    return storyboard.Board(out, movie_paths(key,entry,out)[0], docs, clock, gallery, sounds, tracks, warning,
+                            outline=outline.read(ROOT, src, docs))
 
 
 def open_film(key, src, entry, out):
@@ -180,12 +239,12 @@ def open_film(key, src, entry, out):
                 variants.append(dict(label=label, name=str(item.relative_to(base)), url=url, time=item.stat().st_mtime))
     ledger = inside(config()['outputRoot']) / 'distribution/history.json'
     posts = [{k: row.get(k) for k in ('platform', 'state', 'schedule', 'started')}
-             for row in data(ledger, []) if row.get('project') == key]
+             for row in data(ledger, []) if row.get('project') == key and row.get('platform') in targets.NAMES]
     return dict(id=key, docs=docs, clock=clock, warning=warning, video=media(out, movie),
                 cover=media(out, cover), versions=sorted(variants, key=lambda r: -r['time']),
                 delivered=(out / 'delivery.json').is_file(), composed=(src / 'index.html').is_file(), posts=posts[::-1],
                 chat=data(local(out, 'studio/chat.json'), []),
-                metrics=data(local(out, 'studio/metrics.json'), {}))
+                metrics=targets.active(data(local(out, 'studio/metrics.json'), {})))
 
 
 def interval(req, duration):
@@ -234,6 +293,28 @@ def run(req):
             raise ValueError('请使用小写字母、数字、短横线或下划线作为作品编号')
         return start_film(key, req['mode'], title=req['title'])
     src, entry, out = film(key)
+    if op in ('voice-pauses', 'voice-preview', 'voice-version'):
+        import voice_edit
+        with project_lock(out):
+            board = production_board(src, entry, out, key)
+            return voice_edit.run(req, board, out if entry.get('build') else src, out)
+    if op in ('board-transcribe', 'board-audition'):
+        board = production_board(src, entry, out, key)
+        if req.get('source') != board.seed['basis']:
+            raise ValueError('配音或稿件已变化，请重新载入后再检查。')
+        if op == 'board-audition':
+            clock = film_clock.resolve(out if entry.get('build') else src)
+            return spoken.audition(board.tracks, clock['duration'], local(out, 'studio/audition')).as_uri()
+        return spoken.inspect(board.tracks, local(out, 'studio/speech'), req['cues'])
+    if op in ('board', 'board-history', 'board-voice-report'):
+        return production_board(src,entry,out,key).run(req)
+    if op == 'board-sheet':
+        board = production_board(src, entry, out, key)
+        board.check_revision(req)
+        return handoff.export(key, board, local(out, 'studio/sheets'))
+    if op.startswith('board-'):
+        with project_lock(out):
+            return production_board(src,entry,out,key).run(req)
     if op == 'visuals':
         return visuals(src)
     if op == 'render':
@@ -245,6 +326,9 @@ def run(req):
         return open_film(key, src, entry, out)
     if op == 'folder':
         return str(out if req.get('output') and out.is_dir() else src)
+    if op == 'posting-deliver':
+        cli('deliver', key)
+        return {'ok': True}
     if op == 'draft':
         a, b = interval(req, film_clock.resolve(out if entry.get('build') else src)['duration'])
         result = cli('draft', key, '--range', f'{a}:{b}')
@@ -252,14 +336,9 @@ def run(req):
         if not media(out, path):
             raise ValueError('未找到渲染结果')
         return dict(url=media(out, path), name=path.name, label='样片')
-    if op in ('preview', 'publish'):
-        result = json.loads(cli('publish', 'auto' if op == 'publish' else 'preview', key))
-        if op == 'preview':
-            file = local(out, 'publish/distribution/preview/index.html')
-            if not file.is_file():
-                raise ValueError('未找到分发预览')
-            return str(file)
-        return {'ok': result['ok']}
+    if op in ('preview', 'publish') or op.startswith('posting-'):
+        import posting
+        return posting.run(req, src, out)
     with project_lock(out):
         if op == 'clip':
             return clip(out, movie_paths(key, entry, out)[0], req)
@@ -279,10 +358,18 @@ def run(req):
                 raise ValueError('请先重新加载并核对稿件')
             return manuscript.export_script(src, plain=not manuscript.state_for(src))
         if op in ('chat', 'metrics'):
-            content = json.dumps(req['value'], ensure_ascii=False, allow_nan=False)
+            path = local(out, f'studio/{op}.json')
+            value = req['value']
+            if op == 'metrics':
+                if not isinstance(value, dict) or value.keys() - targets.NAMES.keys():
+                    raise ValueError('只能记录 B 站和视频号的数据')
+                # Keep retired platforms' archival data out of the UI and assistant.
+                archived = {k: v for k, v in data(path, {}).items() if k not in targets.NAMES}
+                value = {**archived, **value}
+            content = json.dumps(value, ensure_ascii=False, allow_nan=False)
             if len(content) > 1_000_000:
                 raise ValueError('记录过长')
-            manuscript.atomic_write(local(out, f'studio/{op}.json'), content)
+            manuscript.atomic_write(path, content)
             return True
     raise ValueError('不支持的操作')
 

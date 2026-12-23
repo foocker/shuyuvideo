@@ -5,7 +5,7 @@
   "scripts": {
     "studio": "node studio/launch.mjs",
     "studio:build": "node studio/build.mjs",
-    "studio:check": "tsc -p studio && python -X utf8 -m unittest discover -s studio -p test_*.py",
+    "studio:check": "tsc -p studio && node --experimental-strip-types --test studio/test_board.mjs && python -X utf8 -m unittest discover -s studio -p test_*.py",
     "studio:smoke": "node studio/launch.mjs --smoke",
     "shuyu": "python scripts/shuyu.py",
     "doctor": "python scripts/shuyu.py doctor",

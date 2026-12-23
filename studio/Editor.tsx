@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Check, Save, History, FileOutput, ChevronDown, Play, Code } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Check, Save, History, FileOutput, ChevronDown, Play, Code, PanelsTopLeft } from 'lucide-react'
 import { api, labels, type Project, type Doc, type Kind, type View } from './types'
 
 export function Editor({
@@ -17,6 +17,8 @@ export function Editor({
   onSelect,
   notify,
   jump,
+  locate,
+  showBoard,
 }: {
   p: Project
   kind: Kind
@@ -32,14 +34,49 @@ export function Editor({
   onSelect: (v: [number, number]) => void
   notify: (s: string) => void
   jump: (t: number) => void
+  locate: string
+  showBoard?: () => void
 }) {
   const [source, setSource] = useState(false)
+  const container = useRef<HTMLDivElement>(null)
   const marked = kind === 'script' && text.startsWith('<!-- shuyu-script/v1 -->')
   const lines = marked
     ? [...text.matchAll(/^<!-- shuyu-line (.+?) -->\n([\s\S]*?)\n<!-- \/shuyu-line -->/gm)]
     : []
   const tabs: Kind[] =
     view === 'ideas' ? ['ideas', 'brief'] : view === 'script' ? ['script', 'direction'] : ['review']
+  useEffect(() => {
+    if (!locate || kind !== 'script') return
+    if (marked) {
+      const el = container.current?.querySelector<HTMLTextAreaElement>(
+        '[aria-label="口播 ' + CSS.escape(locate) + '"]',
+      )
+      el?.focus()
+      el?.select()
+      el?.scrollIntoView({ block: 'center' })
+    } else {
+      const input = container.current?.querySelector<HTMLTextAreaElement>('.paper')
+      const head = [...text.matchAll(/^## (?:.+? )?\{#([a-zA-Z0-9_-]+)\}\s*\n/gm)].find(
+        (m) => m[1] === locate,
+      )
+      if (!head || !input) return
+      const at = head.index! + head[0].length,
+        quote = text.slice(at).split(/^## /m)[0].trimEnd()
+      input.focus()
+      input.setSelectionRange(at, at + quote.length)
+      // Chromium doesn't scroll a programmatic selection inside a textarea into view.
+      const ghost = input.cloneNode(false) as HTMLTextAreaElement
+      ghost.style.cssText =
+        'position:absolute;visibility:hidden;height:1px;min-height:0;flex:none;width:' +
+        input.clientWidth +
+        'px'
+      ghost.value = text.slice(0, at)
+      input.after(ghost)
+      input.scrollTop = ghost.scrollHeight - input.clientHeight * 0.42
+      ghost.remove()
+      onSelect([at, at + quote.length])
+    }
+  }, [locate, kind])
   function revision(version: string) {
     if (!version || (dirty && !confirm('放弃未保存的更改并载入这版草稿？'))) return
     api<string>('revision', { id: p.id, kind, version })
@@ -50,7 +87,7 @@ export function Editor({
       .catch((e) => notify(String(e)))
   }
   return (
-    <div className="document">
+    <div className="document" ref={container}>
       <div className="line doc-head">
         {tabs.map(
           (k) =>
@@ -61,6 +98,12 @@ export function Editor({
             ),
         )}
         <div className="spacer" />
+        {showBoard && (
+          <button className="border" title="转到对应分镜" disabled={dirty} onClick={showBoard}>
+            <PanelsTopLeft />
+            对应分镜
+          </button>
+        )}
         {marked && (
           <button className={source ? 'on' : ''} onClick={() => setSource(!source)}>
             <Code />

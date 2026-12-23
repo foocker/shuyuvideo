@@ -62,6 +62,18 @@ class StudioTests(unittest.TestCase):
         self.assertIn('一个问题。', imported['text'])
         self.assertEqual(bridge.read(self.src / 'SCRIPT.md'), doc['text'])
 
+    def test_lossless_library_music_is_available_inside_library_only(self):
+        library = self.root / 'sound/library'
+        (library / 'original').mkdir(parents=True)
+        (library / 'original/inside.FLAC').touch()
+        (library.parent / 'outside.flac').touch()
+        entries = [dict(id=str(i), title='现场配乐', path=p) for i, p in enumerate(
+            ('original/inside.FLAC', '../outside.flac', 'missing.flac'))]
+        (library / 'index.json').write_text(json.dumps({'music': entries}), encoding='utf-8')
+        catalog = bridge.assets()
+        self.assertEqual([x['id'] for x in catalog], ['0'])
+        self.assertEqual(catalog[0]['category'], '音乐')
+
     def test_guards(self):
         for req in [dict(op='open', id='../output'), dict(op='revision', id='test-film', kind='ideas',version='../x'),
                     dict(op='create', id='../bad', mode='explainer', title='bad')]:
@@ -77,6 +89,25 @@ class StudioTests(unittest.TestCase):
         for op, payload in [('metrics', {'bilibili': {'plays':'30'}}),('chat',[{'role':'user','text':'hello'}])]:
             self.call(op,value=payload)
             self.assertEqual(self.call('open')[op], payload)
+
+    def test_retired_posts_and_metrics_stay_in_local_archive_only(self):
+        ledger = self.root / 'output/distribution/history.json'
+        ledger.parent.mkdir(parents=True)
+        rows = [dict(project='test-film', platform=p, state='submitted')
+                for p in ('bilibili', 'xiaohongshu', 'tencent')]
+        ledger.write_text(json.dumps(rows))
+        stats = self.out / 'studio/metrics.json'
+        stats.parent.mkdir(parents=True, exist_ok=True)
+        archived = {'plays': '42'}
+        stats.write_text(json.dumps({'xiaohongshu': archived, 'bilibili': {'plays': '18'}}))
+        film = self.call('open')
+        self.assertEqual([p['platform'] for p in film['posts']], ['tencent', 'bilibili'])
+        self.assertEqual(film['metrics'], {'bilibili': {'plays': '18'}})
+        self.call('metrics', value={'tencent': {'plays': '20'}})
+        with self.assertRaises(ValueError):
+            self.call('metrics', value={'xiaohongshu': {}})
+        self.assertEqual(bridge.data(stats), {'xiaohongshu': archived, 'tencent': {'plays': '20'}})
+        self.assertEqual(bridge.data(ledger), rows)
 
     @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'needs ffmpeg')
     def test_video_excerpt(self):

@@ -38,6 +38,27 @@ def number(value):
     return value
 
 
+def voice_span(row):
+    """Use aligned speech for editorial links, retaining the full media interval for mixing."""
+    start, end = row['start'], row['end']
+    if 'spokenStart' in row and 'spokenEnd' in row:
+        return row['spokenStart'], row['spokenEnd']
+    words = row.get('words')
+    if isinstance(words, list) and words:
+        try:
+            a, b = number(words[0]['start']), number(words[-1]['end'])
+            if start <= a < b <= end:
+                return a, b
+        except (TypeError, ValueError, KeyError):
+            pass  # Legacy clocks may lack usable word boundaries.
+    return start, end
+
+
+def speech_overlaps(row, start, end):
+    a, b = voice_span(row)
+    return a < end - 1e-6 and b > start + 1e-6
+
+
 def resolve(folder):
     layers = Layers()
     if (folder / 'index.html').is_file():
@@ -92,8 +113,12 @@ def resolve(folder):
             e = number(end(row)) + shift if end else t
             if not math.isfinite(t) or e < t:
                 raise ValueError(f'Invalid {name} event interval')
-            events.append({**{k: row[k] for k in ('id','text','action','sfx','on') if k in row},
-                           'start': round(t, 6), 'end': round(e, 6)})
+            event = {**{k: row[k] for k in ('id','text','action','sfx','on') if k in row},
+                     'start': round(t, 6), 'end': round(e, 6)}
+            if name == 'voice' and row.get('words'):
+                first, last = voice_span(row)
+                event.update(spokenStart=round(first + shift, 6), spokenEnd=round(last + shift, 6))
+            events.append(event)
         tracks[name] = events
     anchors = read(folder, 'anchors.resolved', {})
     def cue_time(row):
@@ -115,8 +140,10 @@ def resolve(folder):
     track('guide', read(folder, 'guide-cues', []), layers.starts.get('guide', offset), lambda r:r['at'])
     track('sound', read(folder, 'sound-cues', []), offset, cue_time)
     for shot in shots:
-        shot['events'] = {name: [i for i,e in enumerate(rows) if e['start'] < shot['end'] and
-                                 (e['end'] > shot['start'] or e['start'] >= shot['start'])]
+        shot['events'] = {name: [i for i,e in enumerate(rows)
+                                 if (speech_overlaps(e, shot['start'], shot['end']) if name == 'voice'
+                                     else e['start'] < shot['end'] and
+                                     (e['end'] > shot['start'] or e['start'] >= shot['start']))]
                           for name, rows in tracks.items()}
     return dict(schema='shuyu-clock/v1', source=source, duration=duration, fps=fps, mixOffset=offset,
                 shots=shots, tracks=tracks)

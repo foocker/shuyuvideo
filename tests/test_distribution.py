@@ -38,7 +38,7 @@ class DistributionTests(unittest.TestCase):
         for key, val in dict(ROOT=base, now=lambda: self.current, inside=lambda p: base/p,
                              config=lambda: {'outputRoot': 'output'}, worker=self.transport,
                              output_dir=lambda p, *parts: self.output.joinpath(p, *parts),
-                             aliases=lambda: {n: 'test' for n in dist.SIZES}).items():
+                             aliases=lambda: {n: 'test' for n in dist.NAMES}).items():
             self.enterContext(patch.object(dist, key, val))
         self.enterContext(patch.object(dist.cover, 'paths', return_value=self.media))
         self.enterContext(patch.object(dist.cover, 'check_delivery', side_effect=self.delivery))
@@ -62,7 +62,7 @@ class DistributionTests(unittest.TestCase):
     def test_same_day_buffer_occupied_and_year_rollover(self):
         settings = dist.read(dist.BACKEND)['platforms']
         times = dist.choose_date(settings, self.current, set())
-        self.assertEqual([t.strftime('%H:%M') for t in times.values()], ['19:30', '20:00', '21:30'])
+        self.assertEqual([t.strftime('%H:%M') for t in times.values()], ['19:30', '20:00'])
         self.assertEqual({t.day for t in times.values()}, {31})
         taken = {('tencent', 'test', times['tencent'].isoformat())}
         self.assertEqual({t.year for t in dist.choose_date(settings, self.current, taken).values()}, {2027})
@@ -74,27 +74,29 @@ class DistributionTests(unittest.TestCase):
     def test_preview_offline_one_asset_independent_fields_and_covers(self):
         self.save(self.source / 'publish/distribution.json',
                   {'ai': False, 'tencent': {'short_title': '寻找地砖中的对称', 'collection': '数学动画'},
-                   'xiaohongshu': {'title': '<花纹>', 'tags': ['对称'], 'time': '21:00'}})
+                   'bilibili': {'title': '<花纹>', 'tags': ['对称'], 'time': '21:00'}})
         result = self.run_action('preview')
         jobs = dist.read(Path(result['plan']))['jobs']
         self.assertEqual(self.calls, [])
         self.assertFalse(self.ledger.exists())
         self.assertEqual({job['movie'] for job in jobs.values()}, {str(self.movie)})
         self.assertEqual(jobs['tencent']['short_title'], '寻找地砖中的对称')
-        self.assertEqual(jobs['xiaohongshu']['tags'], ['对称'])
-        self.assertIn('21:00', jobs['xiaohongshu']['schedule'])
+        self.assertEqual(list(jobs), ['bilibili', 'tencent'])
+        self.assertEqual(sum(len(j['covers']) for j in jobs.values()), 3)
+        self.assertEqual(jobs['bilibili']['tags'], ['对称'])
+        self.assertIn('21:00', jobs['bilibili']['schedule'])
         self.assertIn('&lt;花纹&gt;', Path(result['page']).read_text(encoding='utf8'))
         for name, job in jobs.items():
             self.assertFalse(job['ai'])
             for kind, file in job['covers'].items():
                 with Image.open(file['path']) as image:
-                    self.assertEqual(image.size, dist.SIZES[name][kind])
+                    self.assertEqual(image.size, editions.SIZES[name][kind])
 
     def test_bad_metadata_stops_before_any_network(self):
-        for spec in [{'title': '字'*21}, {'tags': ['重复', '重复']}, {'tim': '19:00'},
+        for spec in [{'title': '字'*81}, {'tags': ['重复', '重复']}, {'tim': '19:00'},
                      {'covers': {'cover': '../bad.png'}}]:
             with self.subTest(config=spec):
-                self.save(self.source / 'publish/distribution.json', {'xiaohongshu': spec})
+                self.save(self.source / 'publish/distribution.json', {'bilibili': spec})
                 with self.assertRaises(ValueError):
                     self.run_action()
                 self.assertFalse(self.calls)
@@ -102,14 +104,14 @@ class DistributionTests(unittest.TestCase):
     def test_partial_failure_retry_only_blocked_and_never_repeat_on_copy_change(self):
         self.hook = lambda job: {'state': 'blocked' if job['platform']=='tencent' else 'submitted'}
         self.assertFalse(self.run_action()['ok'])
-        self.assertEqual(len(self.calls), 3)
+        self.assertEqual(len(self.calls), 2)
         self.hook = lambda job: {'state': 'submitted'}
         self.save(self.source / 'publish/distribution.json', {'bilibili': {'title': '新标题'}})
         self.assertTrue(self.run_action()['ok'])
-        self.assertEqual(len(self.calls), 4)
+        self.assertEqual(len(self.calls), 3)
         self.assertEqual(self.calls[-1][1]['platform'], 'tencent')
         self.assertEqual(self.run_action()['results']['bilibili']['state'], 'skipped')
-        self.assertEqual(len(self.calls), 4)
+        self.assertEqual(len(self.calls), 3)
 
     def test_unknown_click_held_across_restart(self):
         self.hook = lambda job: {'state': 'uncertain'}
@@ -158,4 +160,49 @@ class DistributionTests(unittest.TestCase):
         self.movie.write_bytes(b'new movie')
         self.run_action()
         self.assertEqual({j['schedule'][:10] for _, j in self.calls[1:]}, {'2027-01-01'})
-        self.assertEqual(len(self.calls), 4)
+        self.assertEqual(len(self.calls), 3)
+
+    def test_inactive_target_rejected_before_any_work(self):
+        retired = 'xiaohongshu'
+        for action in ('accounts', 'preview', 'auto'):
+            argv = [action] + ([] if action == 'accounts' else ['demo'])
+            with patch('sys.stderr'), self.assertRaises(SystemExit) as caught:
+                publishing.main([*argv, '--platform', retired])
+            self.assertEqual(caught.exception.code, 2)
+            with self.assertRaises(ValueError):
+                self.run_action(action, platform=retired)
+        with self.assertRaises(ValueError):
+            dist.attempt({'platform': retired}, 'demo', self.output, self.ledger, [])
+        with self.assertRaises(ValueError):
+            dist.build_plan('demo', {}, {}, [retired], self.output, set())
+        self.save(self.source / 'publish/distribution.json', {retired: {'title': '旧配置'}})
+        with self.assertRaisesRegex(ValueError, '未知分发配置'):
+            self.run_action()
+        self.assertFalse(self.calls)
+        self.assertFalse(self.ledger.exists())
+
+    def test_dry_run_and_account_scope(self):
+        allowed = ['bilibili', 'tencent']
+        self.assertEqual(list(editions.SIZES), allowed)
+        self.assertEqual(list(dist.NAMES), allowed)
+        self.assertEqual(list(dist.LEAD), allowed)
+        with patch.object(dist, 'worker', return_value={'state': 'ready'}) as check:
+            self.assertEqual(list(self.run_action('accounts')['accounts']), allowed)
+            self.assertEqual(list(self.run_action(dry_run=True)['checks']), allowed)
+            self.assertEqual(list(self.run_action(platform='tencent', dry_run=True)['checks']), ['tencent'])
+            self.assertEqual([(c.args[0], c.args[1]['platform']) for c in check.call_args_list],
+                             [('account', 'bilibili'), ('account', 'tencent'), ('validate', 'bilibili'),
+                              ('validate', 'tencent'), ('validate', 'tencent')])
+        self.assertFalse(self.ledger.exists())
+
+    def test_old_records_remain_on_disk_but_cannot_be_retried_or_resolved(self):
+        old = dict(project='demo', id='prior', platform='xiaohongshu', account='test',
+                   sha256=dist.cover.digest(self.movie), state='uncertain', schedule='2026-12-31T19:30:00+08:00')
+        self.save(self.ledger, [old])
+        self.assertEqual(self.run_action('history')['records'], [])
+        with self.assertRaises(ValueError):
+            self.run_action('resolve', attempt='prior', outcome='not_submitted', note='已核对')
+        self.assertTrue(self.run_action()['ok'])
+        self.assertEqual([j['platform'] for _, j in self.calls], ['bilibili', 'tencent'])
+        self.assertEqual(dist.history(self.ledger)[0], old)
+        self.assertEqual(len(self.run_action('history')['records']), 2)

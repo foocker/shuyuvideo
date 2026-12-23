@@ -1,5 +1,5 @@
 export type Kind = 'ideas' | 'brief' | 'script' | 'direction' | 'review'
-export type View = 'ideas' | 'script' | 'edit' | 'assets' | 'publish' | 'review'
+export type View = 'ideas' | 'script' | 'board' | 'edit' | 'assets' | 'publish' | 'review'
 export type Film = { id: string; title: string; cover?: string; ready: boolean; mode: string }
 export type Doc = { name: string; text: string; hash: string; locked: boolean; versions: string[] }
 export type Shot = {
@@ -21,9 +21,28 @@ export type AudioItem = {
   license: string
   author: string
 }
-export type Message = { role: 'user' | 'assistant'; text: string; proposal?: string }
+import type { Area, Mark, ShotPrompt, VoiceCue } from './boardModel'
+import type { Proposal } from './edits'
+export type Message = {
+  role: 'user' | 'assistant'
+  text: string
+  proposal?: string
+  ref?: Mark
+  design?: ShotPrompt
+  changes?: Proposal
+  shotId?: string
+}
 export type Turn = { kind: Kind; before: string; start: number; end: number }
-export type Picture = { at: number; body?: number; start: number; end: number; shot?: Shot; cue?: string }
+export type Picture = {
+  at: number
+  body?: number
+  start: number
+  end: number
+  shot?: Shot
+  cue?: string
+  rect?: Area | null
+  selected?: boolean
+}
 export type Project = {
   id: string
   docs: Partial<Record<Kind, Doc>>
@@ -34,12 +53,12 @@ export type Project = {
   clock?: {
     duration: number
     shots: Shot[]
-    tracks: { voice: { id: string; start: number; end: number; text: string }[] }
+    tracks: { voice: VoiceCue[] }
   }
   warning: string
   versions: Media[]
   chat: Message[]
-  posts: { platform: string; state: string; schedule: string; started: string }[]
+  posts: { platform: 'bilibili' | 'tencent'; state: string; schedule: string; started: string }[]
   metrics: Record<string, { plays: string; likes: string; favorites: string; completion: string }>
 }
 declare global {

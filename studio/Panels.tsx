@@ -3,13 +3,8 @@ import {
   Music2,
   Headphones,
   Search,
-  Send,
-  MonitorPlay,
-  FolderOpen,
   Check,
   FileVideo,
-  Image,
-  RefreshCw,
   X,
 } from 'lucide-react'
 import { api, message, type Film, type Project, type AudioItem } from './types'
@@ -146,122 +141,7 @@ export function Assets({
     </div>
   )
 }
-const names: Record<string, string> = { bilibili: 'B 站', tencent: '视频号', xiaohongshu: '小红书' }
-const states: Record<string, string> = {
-  submitted: '已提交',
-  uncertain: '待核对',
-  sending: '提交中',
-  failed: '提交失败',
-  not_submitted: '未提交',
-}
-export function Publish({
-  p,
-  film,
-  job,
-  notify,
-  refresh,
-  busy,
-}: {
-  p: Project
-  film: Film
-  job: (label: string, fn: () => Promise<void>) => void
-  notify: (s: string) => void
-  refresh: () => Promise<void>
-  busy: boolean
-}) {
-  const [checked, setChecked] = useState(false)
-  function submit(live: boolean) {
-    job(live ? '正在向三站提交' : '正在生成分发预览', async () => {
-      if (live) {
-        try {
-          const result = await api('publish', { id: p.id })
-          if (!result.cancelled) notify('投稿流程结束，请核对各站回执')
-        } finally {
-          setChecked(false)
-          await refresh()
-        }
-      } else {
-        await api('preview', { id: p.id })
-        setChecked(true)
-      }
-    })
-  }
-  return (
-    <div className="publish scroll">
-      <div className="line">
-        <h2>成片分发</h2>
-        <div className="spacer" />
-        <button
-          className="border"
-          disabled={busy || !p.composed}
-          onClick={() =>
-            job('正在渲染成片', async () => {
-              const result = await api('render', { id: p.id })
-              if (!result.cancelled) {
-                setChecked(false)
-                await refresh()
-                notify('已完成渲染和交付检查，请核对成片及封面')
-              }
-            })
-          }
-        >
-          <FileVideo />
-          渲染成片
-        </button>
-      </div>
-      {!p.composed && <p>完成动画、声音与 index.html 合成工程后，可在这里渲染成片。</p>}
-      <div className="line release">
-        {p.cover ? <img src={p.cover} /> : <Image />}
-        <div>
-          <h3>{film.title}</h3>
-          <p className="line">
-            <FileVideo />
-            {p.video ? '已有成片' : '待渲染'}　{p.delivered ? '已有交付清单' : '暂无交付清单'}
-          </p>
-          <button onClick={() => api('folder', { id: p.id, output: true }).catch((e) => notify(message(e)))}>
-            <FolderOpen />
-            输出目录
-          </button>
-        </div>
-      </div>
-      <h3>三站定时投稿</h3>
-      <p>北京时间 · 默认错峰排期，最终时间以投稿回执为准。</p>
-      <div className="line platforms">
-        {['B 站  19:30', '视频号  20:00', '小红书  21:30'].map((t) => (
-          <span key={t}>{t}</span>
-        ))}
-      </div>
-      <div className="line">
-        <button disabled={!p.delivered || busy} className="border" onClick={() => submit(false)}>
-          <MonitorPlay />
-          离线预览
-        </button>
-        <button disabled={!checked || busy} className="primary" onClick={() => submit(true)}>
-          <Send />
-          提交定时投稿
-        </button>
-      </div>
-      <p>
-        预览会检查已交付的视频与封面，并在浏览器中打开各站文案。投稿使用当前交付清单，不包含未渲染的改稿和试听。
-      </p>
-      <div className="line">
-        <h3>投稿记录</h3>
-        <button title="刷新投稿记录" disabled={busy} onClick={() => job('正在刷新', refresh)}>
-          <RefreshCw />
-        </button>
-      </div>
-      {!p.posts.length && <p>暂无本地投稿记录</p>}
-      {p.posts.map((r, i) => (
-        <div className="post line" key={i}>
-          <span>{names[r.platform] || r.platform}</span>
-          <small>{r.schedule || r.started}</small>
-          <div className="spacer" />
-          {states[r.state] || r.state}
-        </div>
-      ))}
-    </div>
-  )
-}
+const names = { bilibili: 'B 站', tencent: '视频号' }
 export function Metrics({
   value,
   change,

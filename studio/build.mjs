@@ -19,6 +19,8 @@ await Promise.all([
     bundle: true,
     outdir,
     jsx: 'automatic',
+    loader: { '.woff2': 'file', '.woff': 'file', '.ttf': 'file' },
+    assetNames: 'fonts/[name]-[hash]',
     minify: true,
     target: 'chrome130',
     define: { 'process.env.NODE_ENV': '"production"' },
