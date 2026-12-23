@@ -66,9 +66,23 @@ async function test() {
     if (i === 1) await screenshot('writing')
     if (i === 4) await screenshot('library')
     if (i === 5) {
+      await wait("document.querySelector('.pub-editor') || document.querySelector('.pub-error')")
+      assert.equal(await exec("document.querySelector('.pub-error')?.innerText || ''"), '')
       const slots = await exec("Array.from(document.querySelectorAll('.platforms span'), el => el.innerText)")
       assert.deepEqual(slots, ['B 站 19:30', '视频号 20:00'])
       await screenshot('publish-two')
+      win.setContentSize(1010, 680)
+      await wait('innerWidth <= 1010')
+      await exec("document.querySelector('.platforms button:last-of-type').click()")
+      await wait("document.querySelector('.platforms button:last-of-type.on')")
+      assert(await exec(`(() => {
+        const area = document.querySelector('.pub-scroll')
+        const preview = document.querySelector('.pub-preview').getBoundingClientRect()
+        return area.scrollWidth <= area.clientWidth && preview.top >= area.getBoundingClientRect().bottom &&
+          preview.bottom <= innerHeight
+      })()`))
+      await screenshot('publish-small')
+      win.setContentSize(1450, 870)
     }
     if (i === 6) {
       const tabs = await exec("Array.from(document.querySelectorAll('.metrics button'), el => el.innerText)")
