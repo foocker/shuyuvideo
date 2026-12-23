@@ -558,8 +558,7 @@ aside.assistant {
 .welcome h2 {
   font-size: 18px;
 }
-.welcome p,
-.publish p {
+.welcome p {
   margin: 9px 0 20px;
   font-size: 13px;
   line-height: 1.8;
@@ -718,8 +717,7 @@ footer button,
   font-size: 13px;
   padding: 6px 22px;
 }
-.assets,
-.publish {
+.assets {
   padding: 26px;
   gap: 18px;
   background: white;
@@ -792,36 +790,6 @@ footer button,
 audio {
   flex: 1;
   margin: 10px 0;
-}
-.release {
-  margin: 20px 0 25px;
-  gap: 20px;
-}
-.release img {
-  width: 37%;
-  border-radius: 10px;
-}
-.release p {
-  margin: 6px 0;
-}
-.platforms {
-  margin: 0 0 18px;
-  flex-wrap: wrap;
-}
-.platforms span {
-  font-size: 13px;
-  padding: 9px 12px;
-  background: var(--bg);
-  border-radius: 8px;
-  white-space: pre;
-}
-.post {
-  padding: 12px 0;
-  border-top: 1px solid var(--line);
-  font-size: 13px;
-}
-.post span {
-  width: 80px;
 }
 .metrics {
   padding: 18px 22px;
