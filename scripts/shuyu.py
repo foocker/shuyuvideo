@@ -67,7 +67,7 @@ def layout_report():
                 elif name in ('.hyperframes', '__pycache__', '.pytest_cache'):
                     dirs.remove(name)
     return {'ok': not errors, 'errors': errors, 'python': python_path().relative_to(ROOT).as_posix(),
-            'dependencyManifests': ['package.json', 'package-lock.json', 'requirements.txt', 'requirements-math.txt', 'requirements-dev.txt'],
+            'dependencyManifests': ['package.json', 'package-lock.json', 'requirements.txt', 'requirements-math.txt', 'requirements-dev.txt', 'requirements-asr.txt'],
             'outputs': cfg['outputRoot'], 'fontRegistry': cfg['fonts'],
             'fontCache': cfg['cacheRoot'] + '/fonts', 'legacyAliases': aliases}
 

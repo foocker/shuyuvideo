@@ -16,6 +16,7 @@ import edge_tts
 from voice_config import effective_rate, effective_speech_text, restore_word_texts, voice_fingerprint
 from voice_roles import ROLES, read_env, resolve_role, credentials, credential_ready
 from voice_api import synthesize_api, rate_percent, VoiceAPIError
+from phrasing import selected_take
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'writing'))
 from manuscript import check_if_managed
@@ -175,12 +176,13 @@ async def main(film, only, role=None, dry_run=False, sample=False):
     timeline = []
     for line in lines:
         take = takes[line['id']]
+        location, take = selected_take(take_path(line, config, locations[line['id']], profile), take)
         start = round(float(line.get('start', clock)), 3)
         if start < clock - 1e-3:
             raise ValueError(f"{line['id']} overlaps the previous line")
         end = round(start + take['duration'], 3)
         timeline.append({'id': line['id'], 'text': line['text'], 'rate': effective_rate(line, config),
-                         'file': take_path(line, config, locations[line['id']], profile).relative_to(film).as_posix(),
+                         'file': location.relative_to(film).as_posix(),
                          'start': start, 'end': end,
                          'words': [{**w, 'start': round(start + w['start'], 3), 'end': round(start + w['end'], 3)}
                                    for w in take['words']]})

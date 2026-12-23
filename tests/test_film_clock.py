@@ -42,6 +42,29 @@ class FilmClockTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Unknown scene'):
             film_clock.select(clock, '3')
 
+    def test_legacy_caption_tuples_use_the_same_audio_offset(self):
+        self.write('captions', [[.25, 1.5, '纸带']])
+        clock = film_clock.resolve(self.base)
+        self.assertEqual(clock['tracks']['captions'], [dict(start=3.25, end=4.5, text='纸带')])
+        self.write('captions', [[1, 2]])
+        with self.assertRaisesRegex(ValueError, 'caption tuple'):
+            film_clock.resolve(self.base)
+
+    def test_leading_padding_does_not_duplicate_the_next_sentence(self):
+        self.write('voice-timings', {'lines': [
+            {'start': -.012, 'end': 1.7, 'words': [{'start': .084, 'end': 1.13}]},
+            {'start': -1.2, 'end': .8, 'words': [{'start': -.62, 'end': .18}]},
+        ]})
+        clock = film_clock.resolve(self.base)
+        first, second = clock['shots']
+        self.assertEqual(first['events']['voice'], [1])
+        self.assertEqual(second['events']['voice'], [0, 1])
+        row = clock['tracks']['voice'][0]
+        self.assertEqual((row['start'], row['spokenStart'], row['spokenEnd'], row['end']),
+                         (2.988, 3.084, 4.13, 4.7))
+        self.assertTrue(film_clock.speech_overlaps(
+            {'start': 0, 'end': 1.6, 'words': [{'text':'旧稿'}]}, .8, 1.4))
+
     def test_incomplete_timeline_and_missing_anchors_fail(self):
         self.write('sound-cues', [{'anchor': 'missing'}])
         with self.assertRaisesRegex(ValueError, 'Unresolved'):

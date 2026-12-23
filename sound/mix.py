@@ -122,7 +122,7 @@ def place_effects(film, cues, effects):
     return placed
 
 
-def build_mix(film, out, report, *, music=None, music_gain=None):
+def build_mix(film, out, report, *, music=None, music_gain=None, voice_override=None):
     inputs = input_state(film)
     timings = json.loads((film / 'voice-timings.json').read_text(encoding='utf-8'))
     cues_path = film / 'sound-cues.json'
@@ -135,7 +135,11 @@ def build_mix(film, out, report, *, music=None, music_gain=None):
 
     for line in timings['lines']:
         # Normalize each take before mastering to limit transient peaks.
-        raw = subprocess.check_output(['ffmpeg', '-v', 'error', '-i', str(film / line['file']), '-af',
+        path = film / line['file']
+        if voice_override and line['id'] == voice_override[0]:
+            path = voice_override[1]
+            report['voiceOverride'] = {'id': line['id'], 'sha256': file_hash(path)}
+        raw = subprocess.check_output(['ffmpeg', '-v', 'error', '-i', str(path), '-af',
                                        'highpass=f=75,loudnorm=I=-18:TP=-3:LRA=7', '-ar', str(SR), '-ac', '1',
                                        '-f', 'f32le', 'pipe:1'])
         take = np.frombuffer(raw, dtype=np.float32).reshape(-1, 1).copy()

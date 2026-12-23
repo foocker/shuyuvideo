@@ -1,6 +1,6 @@
-# 一部成片，三站分发
+# 一部成片，分发到 B 站和视频号
 
-从 `tools/shuyuvideo` 运行，上传端在相邻的 `tools/social-auto-upload`。数语读取并核验 `output/<作品>/delivery.json`，一个视频路径供三个任务共用。三个平台分别收到定时投稿，无需电脑留到晚上，投稿过程中需保持联网和桌面会话。
+从 `tools/shuyuvideo` 运行，上传端在相邻的 `tools/social-auto-upload`。数语读取并核验 `output/<作品>/delivery.json`，一个视频路径供两个任务共用。两个平台分别收到定时投稿，无需电脑留到晚上，投稿过程中需保持联网和桌面会话。
 
 ## 常用命令
 
@@ -12,13 +12,13 @@
 .\shuyu.ps1 publish history <项目>
 ```
 
-`preview` 只生成本地页面。`auto --dry-run` 还会用上传端的实际 Python 环境构造三份任务，跳过网络操作和写入发布记录。
+`preview` 只生成本地页面。`auto --dry-run` 还会用上传端的实际 Python 环境构造两份任务，跳过网络操作和写入发布记录。
 
-实际投稿用 ` .\shuyu.ps1 publish auto <项目> `。指定单站用 `--platform tencent`，指定日期用 `--date YYYY-MM-DD`。预览与正式执行会分别计算可用日期。三站默认同一天错峰，任一站剩余时间不足或该账号时段已有本工具的投稿就整组顺延。B 站采用 biliup 的 4 小时提前量，另两站使用项目的 2 小时提前量，每站再预留 1 小时传输时间。指定日期无法满足时会报错。平台最终限制以投稿页为准。浏览器系统时区须为北京时间。
+实际投稿用 ` .\shuyu.ps1 publish auto <项目> `。指定单站用 `--platform bilibili` 或 `--platform tencent`，指定日期用 `--date YYYY-MM-DD`。预览与正式执行会分别计算可用日期。默认在北京时间同一天错峰投稿，B 站 19:30，视频号 20:00，任一站剩余时间不足或该账号时段已有本工具的投稿就整组顺延。B 站采用 biliup 的 4 小时提前量，视频号使用项目的 2 小时提前量，每站再预留 1 小时传输时间。指定日期无法满足时会报错。平台最终限制以投稿页为准。浏览器系统时区须为北京时间。
 
 ## 设置
 
-全局时间、初始标签和分区在 [后端设置](../backends/social-auto-upload.json)。本机账号别名保存在 Git 忽略的 `publish/accounts.local.json`，格式如 `{"bilibili":"bili_alias","tencent":"wx_alias","xiaohongshu":"xhs_alias"}`。这里填实际登录别名，不能写登录凭证。新机需同时部署两个项目及本次修改，包括上传端的 `sau_commands/distribute.py`，用其 Python 3.12 虚拟环境安装依赖、Patchright Chromium 和 Chrome。账号文件沿用 `sau <平台> login --account <别名>`，后两站可加 `--headed`。B 站需交互终端和支持 JSON 回执的 biliup，本机验证版本 1.5.0。
+全局时间、初始标签和分区在 [后端设置](../backends/social-auto-upload.json)。本机账号别名保存在 Git 忽略的 `publish/accounts.local.json`，格式如 `{"bilibili":"bili_alias","tencent":"wx_alias"}`。这里填实际登录别名，不能写登录凭证。新机需同时部署两个项目及本次修改，包括上传端的 `sau_commands/distribute.py`，用其 Python 3.12 虚拟环境安装依赖、Patchright Chromium 和 Chrome。账号文件沿用 `sau <平台> login --account <别名>`，视频号可加 `--headed`。B 站需交互终端和支持 JSON 回执的 biliup，本机验证版本 1.5.0。
 
 每部新片在 `films/<项目>/publish/distribution.json` 写入需要覆盖的字段。示例仅说明格式。
 
@@ -36,23 +36,18 @@
     "short_title": "花砖里的对称规则",
     "description": "沿两个方向重复的花纹，为什么只有 17 类对称规则？",
     "tags": ["数学科普", "对称"]
-  },
-  "xiaohongshu": {
-    "title": "花砖里藏着哪17种对称？",
-    "description": "挑一朵花，试着平移、旋转或者翻转它。哪些动作能让整面墙恢复原样？",
-    "tags": ["数学之美", "几何", "花砖"]
   }
 }
 ```
 
-- 三站都能设置 `time`（例如 `"21:30"`）、`title`、`description`、`tags`、`covers`。封面路径相对本片源目录，禁止越界。B 站为 `{"cover":"assets/cover/bili.jpg"}`，16∶9。视频号为 `{"landscape":"assets/cover/wx-wide.jpg","portrait":"assets/cover/wx-tall.jpg"}`，4∶3 和 3∶4。小红书为 `{"cover":"assets/cover/red.jpg"}`，3∶4。省略时用现有底图与文字重排，已烘焙的整图保留完整内容。
-- B 站默认自制，分区 201 取自上传端科学科普常量，必要时覆盖 `tid`。本流程不发布转载。视频号可填现有合集 `collection`，短标题采用 7 到 15 字。小红书标题最多 20 个 UTF-16 单元。标签为 1 到 10 个不重复的名称，不带井号和逗号。
-- `ai` 按本片实际情况填写。默认按数语合成配音影片处理。启用后视频号选择含 AI 生成内容，小红书选择 AI 生成相关声明，缺少相应入口会阻止提交。B 站当前仅支持简介披露，不提供网页专属创作声明控件。若稿件需要平台专属声明且无法表达，先停下解决。
-- 平台文案以本片的 `publish/distribution.json` 为准。缺失字段由封面标题、封面文字和旁白开头补齐。无旁白动画建议单独编写各站简介。
+- 两站都能设置 `time`（例如 `"20:00"`）、`title`、`description`、`tags`、`covers`。封面路径相对本片源目录，禁止越界。B 站为 `{"cover":"assets/cover/bili.jpg"}`，16∶9。视频号为 `{"landscape":"assets/cover/wx-wide.jpg","portrait":"assets/cover/wx-tall.jpg"}`，4∶3 和 3∶4。省略时用现有底图与文字重排，已烘焙的整图保留完整内容。
+- B 站默认自制，分区 201 取自上传端科学科普常量，必要时覆盖 `tid`。本流程不发布转载。视频号可填现有合集 `collection`，短标题采用 7 到 15 字。标签为 1 到 10 个不重复的名称，不带井号和逗号。
+- `ai` 按本片实际情况填写。默认按数语合成配音影片处理。启用后视频号选择含 AI 生成内容，缺少相应入口会阻止提交。B 站当前仅支持简介披露，不提供网页专属创作声明控件。若稿件需要平台专属声明且无法表达，先停下解决。
+- 平台文案以本片的 `publish/distribution.json` 为准。缺失字段由封面标题和旁白开头补齐。无旁白动画建议单独编写各站简介。
 
 ## 记录与恢复
 
-预览在 `output/<项目>/publish/distribution/preview/index.html`，正式执行保留每次的独立目录。全局记录 `output/distribution/history.json` 按视频 SHA256、平台及账号别名防重，同一账号不要频繁更换别名。保留并备份此文件。工具无法识别此前手动上传的记录。
+预览在 `output/<项目>/publish/distribution/preview/index.html`，正式执行保留每次的独立目录。全局记录 `output/distribution/history.json` 按视频 SHA256、平台及账号别名防重，同一账号不要频繁更换别名。保留并备份此文件。停用平台的历史条目保留在原文件中，不参与排期、重试或状态核对。工具无法识别此前手动上传的记录。
 
 | 状态 | 含义和处理 |
 | --- | --- |

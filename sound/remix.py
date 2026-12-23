@@ -22,6 +22,20 @@ def video_hash(path):
                                    encoding='utf-8').strip()
 
 
+def replace_soundtrack(movie, mix, target, offset, duration):
+    """Keep the original video packets and any audio preceding the body mix."""
+    prefix = (f'[0:a]atrim=end={offset},asetpts=PTS-STARTPTS,aresample=48000[pre];'
+              '[pre][1:a]concat=n=2:v=0:a=1,' if offset else '[1:a]')
+    subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-i', str(movie), '-i', str(mix),
+                    '-filter_complex', prefix + f'apad,atrim=end={duration}[out]',
+                    '-map', '0:v:0', '-map', '[out]', '-c:v', 'copy', '-c:a', 'aac',
+                    '-b:a', '256k', '-movflags', '+faststart', str(target)], check=True)
+    digest = video_hash(movie)
+    if video_hash(target) != digest:
+        raise ValueError('Remux changed the video stream')
+    return digest
+
+
 def remix(project, music, gain=None):
     if not music.is_file() or (gain is not None and (not math.isfinite(gain) or gain < 0)):
         raise ValueError('Expected a local music file and nonnegative linear gain')
@@ -51,15 +65,7 @@ def remix(project, music, gain=None):
         if abs(offset + mix['duration'] - duration) > SYNC_TOLERANCE:
             raise ValueError('Mix does not cover the body of the accepted film')
         target = stage / movie.name
-        prefix = (f'[0:a]atrim=end={offset},asetpts=PTS-STARTPTS,aresample=48000[pre];'
-                  '[pre][1:a]concat=n=2:v=0:a=1,' if offset else '[1:a]')
-        subprocess.run(['ffmpeg', '-v', 'error', '-i', str(movie), '-i', str(stage/'final-mix.wav'),
-                        '-filter_complex', prefix + f'apad,atrim=end={duration}[out]',
-                        '-map', '0:v:0', '-map', '[out]', '-c:v', 'copy', '-c:a', 'aac',
-                        '-b:a', '256k', '-movflags', '+faststart', str(target)], check=True)
-        digest = video_hash(movie)
-        if video_hash(target) != digest:
-            raise ValueError('Remux changed the video stream')
+        digest = replace_soundtrack(movie, stage/'final-mix.wav', target, offset, duration)
         errors, summary = check(target, film, intro_seconds=intro,
                                 expected_fps=accepted['measurements'].get('fps'))
         if errors or not summary.get('audio'):

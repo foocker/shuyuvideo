@@ -7,7 +7,6 @@
   "timezone": "Asia/Shanghai",
   "platforms": {
     "bilibili": {"time": "19:30", "tid": 201, "tags": ["数学", "数学科普", "可视化"]},
-    "tencent": {"time": "20:00", "tags": ["数学科普", "数学之美"]},
-    "xiaohongshu": {"time": "21:30", "tags": ["数学之美", "数学科普", "知识分享"]}
+    "tencent": {"time": "20:00", "tags": ["数学科普", "数学之美"]}
   }
 }

@@ -5,12 +5,12 @@ import re
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 import production as cover
+from targets import require_target
 from workspace import font_path, font_record
 
 SIZES = {'bilibili': {'cover': (1920, 1080)},
-         'tencent': {'landscape': (1440, 1080), 'portrait': (1080, 1440)},
-         'xiaohongshu': {'cover': (1080, 1440)}}
-FIELDS = {'bilibili': {'tid'}, 'tencent': {'short_title', 'collection'}, 'xiaohongshu': set()}
+         'tencent': {'landscape': (1440, 1080), 'portrait': (1080, 1440)}}
+FIELDS = {'bilibili': {'tid'}, 'tencent': {'short_title', 'collection'}}
 COMMON = {'title', 'description', 'tags', 'time', 'covers'}
 
 
@@ -21,6 +21,10 @@ def read(path):
 def overrides(source):
     path = source / 'publish/distribution.json'
     data = read(path) if path.is_file() else {}
+    return validate_overrides(data, path)
+
+
+def validate_overrides(data, path='发布设置'):
     if not isinstance(data, dict) or set(data) - {'ai', *SIZES}:
         raise ValueError(f'未知分发配置，请检查 {path}')
     if type(data.get('ai', True)) is not bool:
@@ -64,22 +68,15 @@ def sources(source):
         text = ''.join(row.get('text', '').strip() for row in lines[:3] if isinstance(row, dict))
     if not text:
         text = f'数语数学动画《{title}》'
-    hook = ''.join(t['text'].replace('\n', '') for t in spec.get('texts', []))
-    return title, text.strip(), hook
+    return title, text.strip()
 
 
 def edition(name, settings, copy, ai):
-    title, description, hook = copy
+    require_target(name)
+    title, description = copy
     intro = description.split('\n\n')[0]
     if name == 'tencent':
         description = clip(intro, 240)
-    elif name == 'xiaohongshu':
-        description = clip(description.split('\n\n00:')[0], 680)
-        if 7 <= length(hook) <= 19 and hook != title and not hook.endswith('…'):
-            title = hook + ('？' if title.endswith('？') and hook[-1] not in '。！？?!' else '')
-        elif length(title) > 20:
-            parts = re.split('[｜|：]', title)
-            title = next((part for part in parts if 6 <= length(part) <= 20), clip(title, 20))
     title = settings.get('title', title)
     description = settings.get('description', description)
     if not isinstance(title, str) or not title.strip() or '\n' in title or '\r' in title:
@@ -89,14 +86,14 @@ def edition(name, settings, copy, ai):
     # The Bili CLI has no structured creation-declaration selector.
     if ai and name == 'bilibili' and '本视频含 AI 生成内容。' not in description:
         description = description.rstrip() + '\n\n本视频含 AI 生成内容。'
-    limits = {'bilibili': (80, 2000), 'tencent': (80, 800), 'xiaohongshu': (20, 900)}
+    limits = {'bilibili': (80, 2000), 'tencent': (80, 800)}
     if length(title) > limits[name][0] or length(description) > limits[name][1]:
         raise ValueError(f'{name} 标题或文案过长')
     chosen = settings['tags']
     if not settings.get('custom_tags'):
         keywords = [w for w in ('几何', '对称', '群论', '代数', '拓扑', '方程', '概率', '微积分', '数学史')
                     if w in title + intro]
-        chosen = list(dict.fromkeys([*chosen, *keywords]))[:{'bilibili': 10, 'tencent': 4, 'xiaohongshu': 7}[name]]
+        chosen = list(dict.fromkeys([*chosen, *keywords]))[:{'bilibili': 10, 'tencent': 4}[name]]
     if (not isinstance(chosen, list) or not 1 <= len(chosen) <= 10
             or any(not isinstance(t, str) or not t.strip() or t != t.strip()
                    or re.search(r'[,，#\r\n]', t) for t in chosen)
@@ -148,7 +145,7 @@ def resize_whole(image, size):
     return canvas
 
 
-def portrait(source, spec, original, size, top_text):
+def portrait(source, spec, original, size):
     # With separate artwork, move the subject and typeset the original hook again.
     layers = spec.get('texts', [])
     if not layers or not spec.get('image') or len(layers) > 4:
@@ -162,15 +159,15 @@ def portrait(source, spec, original, size, top_text):
     # The original hook generally occupies one side of a landscape illustration.
     anchor = 1 if center < .4 else 0 if center > .6 else .5
     picture = ImageOps.fit(art, (width, 920), method=Image.Resampling.LANCZOS, centering=(anchor, .5))
-    edge = 0 if top_text else picture.height - 1
+    edge = picture.height - 1
     bg = picture.crop((0, edge, width, edge + 1)).resize((1, 1)).getpixel((0, 0))
     if center < .4 or center > .6:
         bg = art.getpixel((0 if center < .4 else art.width-1, art.height//2))
     canvas = Image.new('RGB', size, bg)
     gradient = Image.linear_gradient('L').resize((width, 128))
     mask = Image.new('L', picture.size, 255)
-    mask.paste(gradient if top_text else ImageOps.flip(gradient), (0, 0 if top_text else 792))
-    canvas.paste(picture, (0, 520 if top_text else 0), mask)
+    mask.paste(ImageOps.flip(gradient), (0, picture.height - gradient.height))
+    canvas.paste(picture, (0, 0), mask)
     draw = ImageDraw.Draw(canvas)
     lines = []
     for item in layers:
@@ -181,7 +178,7 @@ def portrait(source, spec, original, size, top_text):
     scale = min(1.25, 934 / max(max(b[2]-b[0], 1) for _, _, b in lines),
                 (470-24*(len(lines)-1)) / max(1, sum(b[3]-b[1] for _, _, b in lines)))
     block = sum(b[3]-b[1] for _, _, b in lines) * scale + 24*(len(lines)-1)
-    y = int((548 - block)/2) + (0 if top_text else height-548)
+    y = height - 548 + int((548 - block)/2)
     for item, font, _ in lines:
         font = font.font_variant(size=max(1, int(145*scale)))
         x0, y0, x1, y1 = draw.multiline_textbbox((0, 0), item['text'], font=font, align='center')
@@ -194,6 +191,7 @@ def portrait(source, spec, original, size, top_text):
 
 
 def artwork(name, media, target, custom):
+    require_target(name)
     if not isinstance(custom, dict) or set(custom) - set(SIZES[name]):
         raise ValueError(f'{name} 封面类型错误')
     target.mkdir(parents=True, exist_ok=True)
@@ -210,7 +208,7 @@ def artwork(name, media, target, custom):
                 raise ValueError(f'{name} 的 {kind} 封面比例应为 {size[0]}×{size[1]}')
             image = image.resize(size, Image.Resampling.LANCZOS)
         elif size[0] < size[1]:
-            image = portrait(source, spec, original, size, name == 'xiaohongshu')
+            image = portrait(source, spec, original, size)
         else:
             image = resize_whole(original, size)
         path = target / f'{kind}.jpg'

@@ -1,0 +1,4 @@
+# Optional, in the shared .venv. No model downloads at run time.
+faster-whisper==1.2.1
+ctranslate2==4.7.1
+huggingface-hub>=0.21,<2

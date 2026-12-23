@@ -1,6 +1,7 @@
 """One checked delivery, one Shanghai date, independently recorded submissions."""
 from datetime import date, datetime, time, timedelta, timezone
 from html import escape
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -10,7 +11,8 @@ import sys
 import uuid
 
 import production as cover
-from editions import SIZES, artwork, edition, overrides, read, sources
+from editions import artwork, edition, overrides, read, sources
+from targets import NAMES, active, require_target
 from workspace import ROOT, inside, config, output_dir, project_lock
 
 SHANGHAI = timezone(timedelta(hours=8), 'Asia/Shanghai')
@@ -18,8 +20,7 @@ HERE = Path(__file__).resolve().parent
 BACKEND = HERE / 'backends/social-auto-upload.json'
 SAU = ROOT.parent / 'social-auto-upload'
 PYTHON = SAU / '.venv' / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
-NAMES = {'bilibili': 'B 站', 'tencent': '视频号', 'xiaohongshu': '小红书'}
-LEAD = {'bilibili': 4, 'tencent': 2, 'xiaohongshu': 2}
+LEAD = {'bilibili': 4, 'tencent': 2}
 RESERVED = {'sending', 'uncertain', 'submitted'}
 
 
@@ -29,12 +30,13 @@ def now():
 
 def aliases():
     local = HERE / 'accounts.local.json'
-    return read(local) if local.is_file() else {}
+    return active(read(local)) if local.is_file() else {}
 
 
 def backend():
-    return {**read(BACKEND), 'runtime_found': PYTHON.is_file(),
-            'accounts_configured': [n for n in SIZES if aliases().get(n)]}
+    settings = read(BACKEND)
+    return {**settings, 'platforms': active(settings['platforms']), 'runtime_found': PYTHON.is_file(),
+            'accounts_configured': [n for n, alias in aliases().items() if alias]}
 
 
 def account(name):
@@ -51,6 +53,7 @@ def choose_date(settings, current, occupied, requested=None):
         raise ValueError('排期缺少时区')
     slots = {}
     for name, spec in settings.items():
+        require_target(name)
         if not isinstance(spec['time'], str) or not re.fullmatch(r'\d\d:\d\d', spec['time']):
             raise ValueError(f'{name} 时间必须为 HH:MM')
         slots[name] = time.fromisoformat(spec['time'])
@@ -68,8 +71,7 @@ def preview_page(plan, target):
     for name, job in plan['jobs'].items():
         images = ''.join(f'<img alt="{k}" src="{name}/{k}.jpg">' for k in job['covers'])
         tags = ' '.join(f'<span>#{escape(t)}</span>' for t in job['tags'])
-        note = {'bilibili': f'分区 {job.get("tid")}', 'tencent': f'短标题　{job.get("short_title")}',
-                'xiaohongshu': '视频笔记'}[name]
+        note = {'bilibili': f'分区 {job.get("tid")}', 'tencent': f'短标题　{job.get("short_title")}'}[name]
         declaration = ('简介披露 AI 生成' if name == 'bilibili' else '含 AI 生成内容') if job['ai'] else '不添加 AI 标注'
         if job.get('collection'):
             declaration += ' · 合集 ' + job['collection']
@@ -92,9 +94,12 @@ section{align-items:start}h1{line-height:1.2;margin:14px 0 32px}</style>
     (target / 'index.html').write_text(page, encoding='utf-8')
 
 
-def build_plan(project, delivery, media, names, target, occupied, requested=None):
+def build_plan(project, delivery, media, names, target, occupied, requested=None, *, edits=None):
+    for name in names:
+        require_target(name)
     defaults = read(BACKEND)['platforms']
-    edits = overrides(media['source'])
+    if edits is None:
+        edits = overrides(media['source'])
     copy = sources(media['source'])
     settings = {n: {**defaults[n], **edits.get(n, {}), 'custom_tags': 'tags' in edits.get(n, {})}
                 for n in names}
@@ -112,8 +117,17 @@ def build_plan(project, delivery, media, names, target, occupied, requested=None
     return plan
 
 
+def review_id(plan, prior):
+    """The same approved content may live in a different submission directory."""
+    jobs = {n: {**job, 'covers': {k: c['sha256'] for k, c in job['covers'].items()}}
+            for n, job in plan['jobs'].items()}
+    snapshot = {**plan, 'jobs': jobs, 'prior': prior}
+    return hashlib.sha256(json.dumps(snapshot, sort_keys=True).encode()).hexdigest()
+
+
 def worker(action, job):
     """No shell, secrets or browser output in plans, logs or error responses."""
+    require_target(job['platform'])
     if not PYTHON.is_file():
         return {'state': 'blocked', 'reason': '缺少 social-auto-upload 虚拟环境'}
     try:
@@ -144,11 +158,12 @@ def history(path):
 
 
 def summary(records, project):
-    return [r for r in records if r['project'] == project]
+    return [r for r in records if r['project'] == project and r['platform'] in NAMES]
 
 
 def attempt(job, project, target, ledger, records):
     name = job['platform']
+    require_target(name)
     result = {'id': uuid.uuid4().hex, 'project': project, 'started': now().isoformat(),
               'plan': str(target / 'plan.json'), 'state': 'sending',
               **{k: job[k] for k in ('platform', 'account', 'sha256', 'schedule')}}
@@ -173,7 +188,10 @@ def attempt(job, project, target, ledger, records):
 
 def run(args):
     action = args.action
-    names = [args.platform] if getattr(args, 'platform', None) else list(SIZES)
+    names = list(NAMES)
+    if getattr(args, 'platform', None) is not None:
+        require_target(args.platform)
+        names = [args.platform]
     if action == 'accounts':
         results = {n: worker('account', {'platform': n, 'account': account(n)}) for n in names}
         return {'ok': all(r['state'] == 'ready' for r in results.values()), 'accounts': results}
@@ -200,13 +218,14 @@ def run(args):
         delivery = cover.check_delivery(project)
         if delivery['measurements'].get('ok') is not True:
             raise ValueError('成片交付检查未通过')
-        reserved = [r for r in records if r['state'] in RESERVED]
+        reserved = [r for r in records if r['platform'] in NAMES and r['state'] in RESERVED]
         occupied = {(r['platform'], r['account'], r['schedule']) for r in reserved}
         results = {}
         dry_run = action == 'auto' and getattr(args, 'dry_run', False)
         live = action == 'auto' and not dry_run
-        if live:
-            if read(BACKEND).get('enabled') is not True:
+        studio = getattr(args, 'studio', False)
+        if live or studio:
+            if live and read(BACKEND).get('enabled') is not True:
                 raise ValueError('分发后端已停用')
             for n in names:
                 prior = next((r for r in reserved if r['sha256'] == delivery['video']['sha256']
@@ -214,17 +233,32 @@ def run(args):
                 if prior:
                     results[n] = {'state': 'skipped' if prior['state'] == 'submitted' else 'uncertain',
                                   'prior': prior['id'], 'schedule': prior['schedule']}
-            names = [n for n in names if n not in results]
+            if not studio:
+                names = [n for n in names if n not in results]
         if names:
             folder = now().strftime('%Y%m%d-%H%M%S-') + uuid.uuid4().hex[:8] if live else 'preview'
+            if studio and not live:
+                folder = 'studio-preview'
             target = output_dir(project, 'publish', 'distribution', folder)
-            plan = build_plan(project, delivery, media, names, target, occupied, args.date)
+            plan = build_plan(project, delivery, media, names, target, occupied, args.date,
+                              edits=getattr(args, 'edits', None))
+            if studio:
+                token = review_id(plan, results)
+                if live and getattr(args, 'review', None) != token:
+                    raise ValueError('成片、账号、稿件、排期或投稿记录有变化。请重新预览确认。')
+                if not live:
+                    checks = {n: results[n] if n in results else worker('validate', j)
+                              for n, j in plan['jobs'].items()}
+                    return dict(review=token, jobs=plan['jobs'], checks=checks, date=plan['date'],
+                                enabled=read(BACKEND).get('enabled') is True)
             if not live:
                 checks = {n: worker('validate', j) for n, j in plan['jobs'].items()} if dry_run else {}
                 return {'ok': all(c['state'] == 'ready' for c in checks.values()),
                         'state': 'dry_run' if dry_run else 'preview', 'checks': checks, 'page': str(target / 'index.html'),
                         'plan': str(target / 'plan.json'), 'date': plan['date'], 'platforms': names}
             for name, job in plan['jobs'].items():
+                if name in results:
+                    continue
                 results[name] = attempt(job, project, target, ledger, records)
                 results[name]['schedule'] = job['schedule']
         return {'ok': all(r['state'] in ('submitted', 'skipped') for r in results.values()),

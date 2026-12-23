@@ -22,9 +22,9 @@ def main(argv=None):
     for command in (preview, auto, history, resolve):
         command.add_argument('project', help='作品 ID')
     for command in (accounts, preview, auto):
-        command.add_argument('--platform', choices=tuple(distribution.NAMES), help='默认包含三个平台')
+        command.add_argument('--platform', choices=tuple(distribution.NAMES), help='默认包含 B 站和视频号')
     for command in (preview, auto):
-        command.add_argument('--date', help='指定北京时间日期 YYYY-MM-DD，默认三平台同日错峰')
+        command.add_argument('--date', help='指定北京时间日期 YYYY-MM-DD，默认两站同日错峰')
     auto.add_argument('--dry-run', action='store_true', help='离线验证上传任务')
     resolve.add_argument('--attempt', required=True, help='待核对的投稿记录 ID')
     resolve.add_argument('--outcome', required=True, choices=['submitted', 'not_submitted'])

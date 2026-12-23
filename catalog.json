@@ -38,7 +38,7 @@
       "status": "local_ready",
       "path": "publish/SKILL.md",
       "documentation": "publish/references/social-auto-upload.md",
-      "note": "新片定稿后使用同一成片分发到 B 站、视频号和小红书，独立配置封面、文案、标签与排期，保留投稿记录和离线预览"
+      "note": "新片定稿后使用同一成片分发到 B 站和视频号，独立配置封面、文案、标签与排期，保留投稿记录和离线预览"
     },
     {
       "id": "cover",
