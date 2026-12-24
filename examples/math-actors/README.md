@@ -146,6 +146,41 @@ function circleFrame(seconds){
 
 首步抬起 `first` 指定的一侧（0 左，1 右），末步并拢，16 步走过编号 0 到 15 的 16 个落点。投影函数必须是连续的，单步距离要按角色比例控制在腿部可达范围内。支撑脚的检验在镜头变换前进行，比较连续帧的 `x + scale * ankleX` 和 `ground + scale * (ankleY + sole)`。
 
+## 用视频关节轨迹驱动角色
+
+在 `sprite-rig.js` 之后加载 `assets/lib/landmarks.js`。同一个角色可在 `play`、`dance`、`landmarks` 之间切换。采样按传入的绝对秒数，可跳帧、倒放、变速。视频推理只在制作阶段运行，播放器只读取校正后的轨迹。
+
+```js
+const dancer=ShuyuMathActor.create(ctx,{design:{preset:'nova'}});
+function frame(t,raise){
+  return {t,hip:[0,-1.87],lean:.08*raise,tilt:-.13*raise,gaze:[.5,-raise],
+    sides:[-1,1].map(s=>({
+      upper:[s*.79,.52-.9*raise],lower:[s*(.7-.8*raise),-.54-.38*raise],
+      palm:s*(2.4+.53*raise),open:14,
+      knee:[s*.36,-.95],ankle:[s*.32,0]
+    }))};
+}
+const {start,end}=dancer.landmarks([frame(8,0),frame(8.44,.7),frame(9.13,1)],
+  {mirror:false,blinks:[8.37]});
+dancer.render(start+(end-start)*.5,{x:960,ground:940,scale:1.25});
+```
+
+| 帧字段 | 坐标约定 |
+| --- | --- |
+| `t` | 严格递增的秒数，超出区间保持首尾姿势 |
+| `hip`、`knee`、`ankle` | 舞台绝对点，以一个大腿长为单位，正向朝右、朝下。踝点纵坐标 0 表示脚底贴地，运行时减去鞋底厚度 |
+| `lean`、`tilt`、`gaze` | 躯干和头相对竖直方向的绝对弧度，正方向顺时针。视线为两个从 −1 到 1 的分量 |
+| `sides` | 先屏幕左侧，再右侧。正面人物的解剖学右侧通常在屏幕左侧。交叉时保持原来的关节归属 |
+| `upper`、`lower` | 肩到肘、肘到腕的两个独立向量，分别除以自身骨长。投影长度限制在 0.08 至 1，衣袖宽度不变 |
+| `palm`、`open`、`roll` | 手掌向下时为 0 弧度，腕角按最短路径跨越 ±π。手型用 0 到 28 的图集帧，默认 14。脚跟离地时才应用鞋的旋转角 |
+| `join` | 可选的 0 到 1 权重，用两侧反向运动学逐渐接管手臂，在头顶合掌。极短手臂按可达范围处理 |
+
+从参考片取点时先切开不同机位。用清晰的伸展帧估计每段骨长，不能每帧把正在缩短的投影重新归一到满长。COCO WholeBody 正面画面通常可先试 6、8、10 与 5、7、9 两条手臂链，12、14、16 与 11、13、15 两条腿链。用掌根到中指的方向估计掌角。原片有镜头横移时先扣除横移，落地到抬脚之间用同一落点。单膝跪地、背身和手臂相互遮挡时要对照原片补关键帧。
+
+可用 `ShuyuLandmarks.compile(model,frames).at(t)` 单独检查局部关节。检查相邻支撑帧的脚底坐标、屈肘过程的投影最短值、掌心合拢的误差和手腕转向。相同轨迹换体型、镜像和倒序取样的例子见 [运行时测试](../../tests/motion_runtime.cjs)。
+
+离线处理可复用 [motion/tracking.py](../../motion/tracking.py)，只依赖 NumPy。对于输入为 192×256 的 RTMW 模型，`decode_simcc(x,y,boxes)` 按每帧的裁框还原坐标。每个框依次是左、上、宽、高，输入图像应已按模型规范处理。`fill_joints(times,points)` 返回补点后的像素和原始可信度掩码。逐段复核长缺口以及始终不可信的关节。分清支撑期、将离地高度换算为负值后，使用 `plant_foot(times,ankle,knee)` 固定每一段支撑脚，返回修正后的踝、膝坐标。检测器、权重、原片与人物轨迹均无需装入公共库。
+
 ## 依赖和验证
 
 沿用根项目锁定的 [Kontra.js 10.0.2](https://github.com/straker/kontra) 精灵图集与父子变换（MIT）和 [GSAP 3.14.2 MotionPathPlugin](https://gsap.com/docs/v3/Plugins/MotionPathPlugin/) 的路径测量与采样（GSAP 标准许可）。插件在离线包内约 22 KB。角色参数、插画、动作与接触约束由工作区维护。无需在线服务或外部角色工程。

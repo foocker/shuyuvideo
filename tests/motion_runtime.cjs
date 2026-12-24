@@ -11,7 +11,7 @@ vm.runInThisContext(readFileSync(path.join(assets,'vendor/kontra.min.js'),'utf8'
 globalThis.MotionPathPlugin = require(path.resolve(assets,'vendor/MotionPathPlugin.min.js')).MotionPathPlugin;
 for (const name of ['camera.js', 'transitions.js', 'travel.js', 'construction.js', 'footsteps.js', 'surveyor.js',
                     'line-art.js', 'line-actor.js', 'illustrator.js', 'sprite-rig.js', 'pen-actor.js', 'pen-skin.js',
-                    'math-model.js','actor-motion.js','dance.js','math-skin.js','math-actor.js']) {
+                    'math-model.js','actor-motion.js','dance.js','landmarks.js','math-skin.js','math-actor.js']) {
   vm.runInThisContext(readFileSync(path.join(assets, 'lib', name), 'utf8'));
 }
 const camera = globalThis.ShuyuCamera;
@@ -22,6 +22,53 @@ const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
 
 vm.runInThisContext(readFileSync(path.join(__dirname,'../examples/math-actors/stage.js'),'utf8'));
 const gap=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+
+function captureFrame(t,sideAngle,join=0){
+  return {t,hip:[.1,-1.8],lean:.08,tilt:-.14,gaze:[.3,.4],join,
+    sides:[-1,1].map(s=>({upper:[.6*s,.8],lower:[.25*s,-.84],palm:s*sideAngle,
+      knee:[s*.46,-.95],ankle:[s*.29,0]}))};
+}
+test('tracked hands unwrap across pi, mirror by side, and follow the selected body',()=>{
+  for(const preset of Object.keys(ShuyuMathModel.presets)){
+    const m=ShuyuMathModel.model({preset});
+    const rows=[captureFrame(15,3.06),captureFrame(16,-3.06),captureFrame(17,-3.04,1)];
+    const direct=ShuyuLandmarks.compile(m,rows),flip=ShuyuLandmarks.compile(m,rows,{mirror:true});
+    const first=direct.at(15.5);
+    assert.ok(first.arms[0].tip[1]<first.arms[0].end[1]-.98*m.finger);
+    for(let i=0;i<=120;i++){
+      const a=direct.at(15+i/60),b=flip.at(15+i/60);
+      for(let k=0;k<2;k++){
+        const arm=a.arms[k],ref=b.arms[1-k];
+        for(const key of ['origin','joint','end','tip']){
+          close(arm[key][0],-ref[key][0]);close(arm[key][1],ref[key][1]);
+        }
+        assert.ok(a.feet[k].support);
+        close(gap(first.feet[k].ankle,a.feet[k].ankle),0);
+        assert.ok(gap(arm.origin,arm.joint)<=m.upper+1e-6);
+        assert.ok(gap(arm.joint,arm.end)<=m.lower+1e-6);
+      }
+    }
+    assert.deepEqual(first,direct.at(15.5));
+    assert.deepEqual(direct.at(1),direct.at(15));
+    const joined=direct.at(17);
+    assert.ok(gap(...joined.arms.map(a=>a.tip))<5*m.hand);
+    assert.deepEqual(joined,direct.at(40));
+  }
+});
+test('tracking accepts elbow and wrist arcs independently and rejects malformed landmarks',()=>{
+  const m=ShuyuMathModel.model({preset:'grid'});
+  const a=captureFrame(0,1),b=captureFrame(1,1);
+  b.sides[0].upper[0]+=.22;
+  b.sides[0].lower[0]-=.22*m.upper/m.lower;
+  const track=ShuyuLandmarks.compile(m,[a,b]);
+  const x=track.at(0).arms[0],y=track.at(1).arms[0];
+  close(gap(x.joint,y.joint),.22*m.upper);close(gap(x.end,y.end),0);
+  assert.throws(()=>ShuyuLandmarks.compile(m,[b,a]),TypeError);
+  assert.throws(()=>ShuyuLandmarks.compile(m,[{...a,join:1.1}]),TypeError);
+  assert.throws(()=>ShuyuLandmarks.compile(m,[{...a,sides:[a.sides[0]]}]),TypeError);
+  a.sides[1].ankle=[0,.2];
+  assert.throws(()=>ShuyuLandmarks.compile(m,[a]),TypeError);
+});
 
 test('ensemble phrases differ in arm, leg and centre-of-mass trajectories',()=>{
   const m=ShuyuMathModel.model({preset:'nova'});
@@ -190,6 +237,12 @@ test('new proportions, retimed clips, custom arm, transformed targets and unreac
   close(gap([pos.x-x*pos.scale,pos.ground+y*pos.scale],target),0);
   const far=actor.sample(1.2,{...pos,target:[3000,100]});
   assert.ok(!far.arms[0].contact&&far.arms[0].error>1000);
+  assert.deepEqual(actor.landmarks([captureFrame(4,2),captureFrame(6,3)]),{start:4,end:6});
+  const tracked=actor.render(5,pos);
+  const [hx,hy]=actor.rig.world('leftHand',0,m.finger);
+  close(gap([pos.x-hx*pos.scale,pos.ground+hy*pos.scale],tracked.arms[0].tip),0);
+  assert.equal(tracked.arms[0].error,null);
+  assert.ok(tracked.legs.every(leg=>leg.support));
   const arm={elbow:[.5,.63],wrist:[.3,.16],turn:1.77,shape:.5};
   actor.play([rest,{pose:'hips',at:1,right:arm}]);
   assert.equal(actor.sample(1.1).pose.rightHand.frame,7);
