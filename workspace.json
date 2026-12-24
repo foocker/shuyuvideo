@@ -11,6 +11,24 @@
     "file": "brand/release/shuyu-intro-3s.mp4"
   },
   "projects": {
+    "math-actors": {
+      "source": "examples/math-actors",
+      "hyperframes": "0.8.223",
+      "video": "math-actors.mp4",
+      "brandIntro": false
+    },
+    "sprite-actor": {
+      "source": "examples/sprite-actor",
+      "hyperframes": "0.8.223",
+      "video": "sprite-actor.mp4",
+      "brandIntro": false
+    },
+    "disk-walk": {
+      "source": "examples/disk-walk",
+      "hyperframes": "0.8.223",
+      "video": "disk-walk.mp4",
+      "brandIntro": false
+    },
     "ai-gdp": {
       "source": "films/ai-gdp",
       "hyperframes": "0.8.223",

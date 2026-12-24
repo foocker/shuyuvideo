@@ -11,6 +11,7 @@
 
 | 选项 | 值 | 实际行为 |
 | --- | --- | --- |
+| `style` | `warm` / `line-art` | 暖白为默认。两种模式均可选[黑白线条风](../style/line-art.md)，由简报选择配色并在导演稿中安排人物或道具动作 |
 | `omega` | `on` | 正文中加入 Ω 讲解角色，按口播安排位置、视线、手势与出退场 |
 | `omega` | `off` | 正文不加入讲解角色；品牌片头另按既有设置处理 |
 | `manim` | `auto` | 逐段判断适合的引擎，记录采用和不采用的理由 |
@@ -26,6 +27,9 @@
 ```powershell
 # 新讲解片默认关闭讲解角色
 .\shuyu.ps1 start geometry-explainer --mode explainer
+
+# 独立选择黑白线条风
+.\shuyu.ps1 start circle-angle --mode explainer --style line-art --title "直径所对的圆周角"
 
 # 需要角色时显式开启
 .\shuyu.ps1 start guided-explainer --mode explainer --omega on

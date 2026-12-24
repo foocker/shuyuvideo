@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数学人物工坊 · 数语</title>
+<script src="assets/vendor/gsap.min.js"></script>
+<script src="assets/vendor/MotionPathPlugin.min.js"></script>
+<script src="assets/vendor/kontra.min.js"></script>
+<script src="assets/lib/line-art.js"></script>
+<script src="assets/lib/sprite-rig.js"></script>
+<script src="assets/lib/math-model.js"></script>
+<script src="assets/lib/actor-motion.js"></script>
+<script src="assets/lib/dance.js"></script>
+<script src="assets/lib/math-skin.js"></script>
+<script src="assets/lib/math-actor.js"></script>
+<script src="stage.js"></script>
+<style>
+*{box-sizing:border-box}body{background:#151614;color:#f8f6ef;font:14px/1.55 "Microsoft YaHei",sans-serif;max-width:1640px;margin:auto;padding:0 3vw 24px}
+header,nav,footer,.bar,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{padding:22px 0}h1{font-size:22px;margin:0 auto 0 0;letter-spacing:1px}h1 small{margin-right:16px;font:14px Georgia;letter-spacing:3px;color:#f5cf7c}
+main{display:grid;grid-template-columns:246px minmax(0,1fr) 246px;gap:20px}
+aside{background:#1e201e;border-radius:12px;padding:16px 18px}
+article{display:flex;flex-direction:column;min-width:0}section{flex:1;display:flex;align-items:center;justify-content:center;background:#090a09;position:relative;border-radius:14px;overflow:hidden}
+h2{font-size:15px;margin:0 0 14px;color:#f3e7c9}
+canvas{display:block;width:100%;max-height:74vh;aspect-ratio:1.08;object-fit:contain;touch-action:none}
+button,select,.load{font:inherit;border:1px solid #43453f;border-radius:6px;color:inherit;background:#292b28;padding:6px 10px;cursor:pointer;white-space:nowrap}
+button:hover,select:hover,.load:hover{border-color:#e6c278}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #e6c278}
+button.active,#play{background:#f4d18e;border-color:transparent;color:#1c1c19}
+.row{flex-wrap:nowrap;justify-content:space-between;margin:9px 0;color:#dadbd5}
+.row select{width:122px}input[type=range]{width:105px;min-width:0;margin:0}input{accent-color:#f2ca80;cursor:pointer}
+output{font:13px Consolas,monospace;min-width:34px;text-align:right;color:#f8e4b1}
+input[type=color]{padding:0;border:0;width:36px;height:26px;background:none}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+hr{margin:18px 0;border:0;border-top:1px solid #3b3c36}
+.bar{padding-top:14px}#time{flex:1}#clock{min-width:92px}#mode{margin-right:auto}
+p,footer{font-size:13px;color:#aeb0aa;line-height:1.8;margin:10px 0 0}
+#report{color:#eace97;min-height:22px}footer{justify-content:space-between}label{cursor:pointer}
+@media(max-height:840px){header{padding:12px 0}aside{padding:12px 16px}h2{margin:0 0 8px}hr{margin:12px 0}.row{margin:7px 0}.grid{gap:6px}button,select,.load{padding:4px 10px}p{margin-top:6px}}
+@media(max-width:1070px){main{grid-template-columns:215px minmax(0,1fr) 215px;gap:10px}aside{padding:14px 10px}}
+@media(max-width:840px){main{grid-template-columns:repeat(2,minmax(0,1fr))}article{grid-row:1;grid-column:1/3}canvas{max-height:54vh}h1{width:100%}}
+@media(max-width:470px){main{display:flex;flex-direction:column}article{order:-1}.row select{width:170px}}
+</style></head>
+<body>
+<header><h1><small>SHUYU</small>数学人物工坊</h1>
+<label class="load">导入配置<input type="file" id="load" accept=".json" hidden></label>
+<button id="save">保存配置</button><button id="export">透明 PNG</button>
+</header>
+<main>
+<aside>
+<h2>人物造型</h2>
+<label class="row">原型<select id="preset"></select></label>
+<label class="row">头像<select id="face"></select></label>
+<label class="row">服装<select id="cut"></select></label>
+<label class="row">眼镜<input type="checkbox" id="glasses"></label>
+<hr>
+<h2>数学纹样</h2>
+<label class="row">衣身<select id="cloth"></select></label>
+<label class="row">衣袖<select id="sleeve"></select></label>
+<div id="spacing"></div>
+<div class="row"><label>底色 <input type="color" id="ink"></label><label>纹样 <input type="color" id="thread"></label><label>点缀 <input type="color" id="accent"></label></div>
+<hr>
+<h2>身体比例</h2>
+<div id="size"></div>
+</aside>
+<article>
+<section><canvas width="1080" height="1000" aria-label="人物预览，指向时可在画布上拖动目标"></canvas></section>
+<div class="bar"><button id="play">暂停</button><input id="time" type="range" min="0" max="12" value="0" step=".001" aria-label="时间">
+<output id="clock"></output><select id="speed" aria-label="速度"><option value=".25">0.25 ×</option><option value=".5">0.5 ×</option><option value="1" selected>1 ×</option><option value="1.5">1.5 ×</option></select></div>
+<div class="bar"><span id="mode">连续试镜</span><label><input id="mirror" type="checkbox">镜像</label><label><input id="rig" type="checkbox">关节</label><label><input id="trail" type="checkbox">腕迹</label></div>
+</article>
+<aside>
+<h2>动作片段</h2>
+<div class="grid" id="clips"></div>
+<hr><h2>全身舞步</h2>
+<label class="row">八拍<select id="dance"><option value="">选择舞步</option></select></label>
+<label class="row">每分钟<select id="tempo"><option>90</option><option selected>120</option><option>150</option></select></label>
+<hr><h2>单个姿势</h2>
+<div class="grid" id="poses"></div>
+<hr><h2>手臂组合</h2>
+<label class="row">左臂<select id="left"></select></label>
+<label class="row">右臂<select id="right"></select></label>
+<p>选择一个姿势，再单独调整手臂。指向时可拖动金色目标。</p>
+<button id="reset">恢复目标</button>
+<p id="report" role="status"></p>
+</aside>
+</main>
+<footer><span>空格播放或暂停　← → 逐帧　配置文件包含造型和动作轨道</span><span>数语 · 黑白线条风</span></footer>
+<script src="workshop.js"></script>
+</body></html>

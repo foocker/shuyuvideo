@@ -1,0 +1,16 @@
+:root {
+  --shuyu-background: #060606;
+  --shuyu-surface: #171717;
+  --shuyu-ink: #fafafa;
+  --shuyu-muted: #bfbfbf;
+  --shuyu-line: #737373;
+  --shuyu-subject: #fafafa;
+  --shuyu-subject-light: #c5c5c5;
+  --shuyu-emphasis: #5ce2ce;
+  --shuyu-focus: #ff941b;
+  --shuyu-backface: #525252;
+  --shuyu-neutral-body: #252525;
+  --shuyu-neutral-cool: #aaaaaa;
+  color-scheme: dark;
+}
+body { background: var(--shuyu-background); color: var(--shuyu-ink); }

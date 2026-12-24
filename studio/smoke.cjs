@@ -63,7 +63,14 @@ async function test() {
     await exec('document.querySelectorAll("nav button")[' + i + '].click()')
     await sleep(i === 4 ? 750 : 160)
     assert.equal(await exec('document.querySelectorAll("nav button")[' + i + '].className'), 'active')
-    if (i === 1) await screenshot('writing')
+    if (i === 1) {
+      await screenshot('writing')
+      await exec("Array.from(document.querySelectorAll('.doc-head button')).find(b=>b.innerText==='导演稿')?.click()")
+      await wait("document.querySelector('.shot-lessons summary')")
+      await exec("document.querySelector('.shot-lessons summary').click()")
+      await wait("document.querySelector('.shot-lessons article')")
+      await screenshot('lessons')
+    }
     if (i === 4) await screenshot('library')
     if (i === 5) {
       await wait("document.querySelector('.pub-editor') || document.querySelector('.pub-error')")
@@ -88,6 +95,9 @@ async function test() {
       const tabs = await exec("Array.from(document.querySelectorAll('.metrics button'), el => el.innerText)")
       assert.deepEqual(tabs, ['B 站', '视频号'])
       await screenshot('metrics-two')
+      await exec("document.querySelector('.shot-lessons summary').click()")
+      await wait("document.querySelector('.shot-lessons form')")
+      await screenshot('record-trial')
     }
     if (i === 2) {
       await exec("document.querySelector('.board-mode button:last-child')?.click()")
@@ -274,6 +284,14 @@ async function test() {
   }
   await exec("document.querySelector('.new').click()")
   await wait("document.querySelector('form')!==null")
+  const selectedStyle = "document.querySelector('.art-options [aria-pressed=true]').textContent"
+  assert.equal(await exec(selectedStyle), '数语暖白')
+  await exec("document.querySelector('.art-options button:last-child').click()")
+  await wait(selectedStyle + "==='黑白线条风'")
+  await exec("document.querySelector('.modes button:last-child').click()")
+  await wait("document.querySelector('.modes button:last-child').classList.contains('on')")
+  assert.equal(await exec(selectedStyle), '黑白线条风')
+  await screenshot('create-line-art')
   await exec(
     "document.querySelector('.modal input').value='试片'; document.querySelectorAll('.modal input')[1].value='studio-1'",
   )

@@ -48,6 +48,8 @@ class StartTests(unittest.TestCase):
 
     def test_explainer_defaults_and_independent_choices(self):
         a = start.start_film('lecture', 'explainer')
+        self.assertEqual(a['style'], 'warm')
+        self.assertIn('style: warm', self.brief('lecture'))
         self.assertEqual((a['omega'], a['manim'], a['narration'], a['captions']),
                          ('off', 'auto', 'voiceover', 'on'))
         b = start.start_film('voice-only', 'explainer', omega='off', manim='selected', captions='off')
@@ -55,6 +57,22 @@ class StartTests(unittest.TestCase):
                          ('explainer', 'off', 'selected', 'off'))
         c = start.start_film('action', 'story-animation', manim='off', captions='off')
         self.assertEqual((c['omega'], c['manim'], c['captions']), ('off', 'off', 'off'))
+
+    def test_line_art_is_opt_in_and_independent_of_narration(self):
+        for mode in ('explainer', 'story-animation'):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(start.main([mode, '--mode', mode, '--style', 'line-art']), 0)
+            self.assertIn('style: line-art', self.brief(mode))
+            self.assertIn('mode: ' + mode, self.brief(mode))
+            directory = self.root / 'films' / mode
+            self.assertIn('style/line-art.md', (directory / 'DIRECTION.md').read_text(encoding='utf-8'))
+            self.assertIn('sprite-rig.js', (directory / 'DIRECTION.md').read_text(encoding='utf-8'))
+            self.assertIn('examples/math-actors/README.md', (directory / 'DIRECTION.md').read_text(encoding='utf-8'))
+            self.assertIn('actor-motion.js', (directory / 'DIRECTION.md').read_text(encoding='utf-8'))
+            self.assertEqual((directory / 'SCRIPT.md').exists(), mode == 'explainer')
+        with self.assertRaisesRegex(ValueError, 'visual style'):
+            start.start_film('invalid-style', style='dark')
+        self.assertFalse((self.root / 'films/invalid-style').exists())
 
     def test_story_voiceover_requires_explicit_choice_and_captions_stay_optional(self):
         a = start.start_film('narrated-story', 'story-animation', narration='voiceover')

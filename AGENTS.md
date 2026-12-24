@@ -4,9 +4,13 @@
 
 ## 制作与验收
 
+- 视觉风格独立于叙事模式。用户选「黑白线条风」时用 `shuyu start <项目> --style line-art`，按 [黑白线条风](style/line-art.md) 设计。新人物先看[数学人物库](examples/math-actors/README.md)，用参数配置轮廓、比例和数学纹样，先试已有动作片段和目标跟踪。单独绑定贴图时见 [2D Sprite 试镜](examples/sprite-actor/README.md)。平面动作按固定骨长驱动肘膝。向镜头屈臂时分别标出肘和腕的轨迹，检查袖口、指尖与目标的接触、道具握点和脚底。默认和未标风格的旧片继续沿用数语暖白或原片自定的样式。
+
+- 全身舞蹈、跳跃或错拍走位先试人物工坊的[全身舞步](examples/math-actors/README.md#全身舞步)。在最终镜头倍率下检查最外侧指尖、相邻两人的手、支撑脚和腾空最高点。微调间距后复查整段。
 - 新讲解片用普通 Markdown 磨稿，逐段停顿、语速与纠音可放 `voice-plan.json`。修音后用 `shuyu listen` 生成本地上下文试听页，记录采用的读法及取舍。
 - 当前 Codex 接口不支持音频输入。制作、纠音、混音和验收时，禁止调用 `audio()`、返回 `input_audio` 或把音频附件、音频 URL、Base64 音频发给聊天模型。用 Studio「本地检测」、FFmpeg / ffprobe 和词时间检查配音，必要时用已有的本地语音识别核对转写。只回传文字结果和时间点。术语读音、重音和听感留给本地回听确认，未听审时记录“仅测量，未试听”。详见[上下文试听](sound/README.md#上下文试听)。
 - 复刻经验用于新片时，从新片的解释或叙事问题选择参考片段。按 [参考片段对照](docs/REFERENCE-REVIEW.md) 比较时间点、构图、动作、配音与声音，试成一段后在 `retro.json` 记录改法和结果。
+- 设计关键分镜时用 `shuyu learn <项目> --focus "具体难点"` 找同类镜头和失败记录。只采用能解决本片问题的做法。试拍后由制作者把实际改动、时间、验证范围和结果写入 `referenceTrials`，匹配已有做法时带上 `lesson`，再用 `shuyu validate retro` 核对。后续分析有可迁移的新发现时，把操作和回看问题带回相应制作模块，能用代码验证的动作补运行样例或测试。原片和批注留在本地研究库。
 
 - 先读本轮要求和作品 `BRIEF.md`，按 [制作选项](docs/PRODUCTION-OPTIONS.md) 选择 `mode: explainer | story-animation`（讲解 / 无讲解），再落实 `omega`、`manim`、`narration` 与 `captions`。新作品可用 `shuyu start` 创建对应简报与分镜模板。新知识讲解默认 `explainer`、`omega: off`、`manim: auto`、`narration: voiceover`、`captions: on`。已确认的选择直接沿用，无需逐项询问。正文只在明确启用时加入 Ω。
 - 讲解片以[解释设计](writing/references/editing.md)和[动画推理](motion/references/visual-explanation.md)共同规划。先找观众卡住的一步，让主体的构造、变化或验证给出可见依据，旁白讲清动机、推理与条件。主镜头避免用整页文字和进场动效代替过程。检查视觉表达时看实际动作及镜头交接，保留用户对成片的最终判断。

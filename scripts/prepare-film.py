@@ -18,10 +18,17 @@ from font_assets import build_subset
 
 
 def prepare_libraries(assets):
+    brief = assets.parent / 'BRIEF.md'
+    front = brief.read_text(encoding='utf-8-sig').split('---', 2) if brief.is_file() else []
+    line_art = len(front) == 3 and not front[0].strip() and re.search(
+        r'''^style:[ \t]*["']?line-art["']?[ \t]*$''', front[1], re.M)
     for target, source in FILES.items():
         dest = assets / target
         dest.parent.mkdir(parents=True, exist_ok=True)
-        if target == 'vendor/katex/katex.min.css':
+        if target == 'style/tokens.css' and line_art:
+            write_if_changed(dest, source.read_text(encoding='utf-8') + '\n' +
+                             source.with_name('line-art.css').read_text(encoding='utf-8'))
+        elif target == 'vendor/katex/katex.min.css':
             # KaTeX_Main is shipped below. HyperFrames otherwise resolves the
             # unused Times fallback to remote EB Garamond and can stall offline.
             css = source.read_text(encoding='utf-8')

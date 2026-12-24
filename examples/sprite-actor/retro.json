@@ -1,0 +1,25 @@
+{
+  "schema": "shuyu-retro/v1",
+  "project": "sprite-actor",
+  "date": "2026-12-24",
+  "duration": 12,
+  "referenceTrials": [
+    {
+      "lesson": "handoff",
+      "axis": "visual",
+      "source": "《数学漫步之旅》第二季第 3 集《非欧几何学》",
+      "referenceAt": [
+        66.4,
+        70.6
+      ],
+      "observation": "手指把视线从人物带到接下来的作图。",
+      "change": "原版绘图员直接插值肘腕，改用分层贴图、固定骨长、目标反求关节和独立手型。绘图员沿圆周描出一点，右侧留下高度变化。",
+      "at": [
+        2.4,
+        9.62
+      ],
+      "evidence": "对照页可看新旧演法。倒序检查 720 帧中的 303 帧指尖接触，旧版没有同等的固定骨长约束。数值通过，人物自然程度待用户验收。",
+      "outcome": "unclear"
+    }
+  ]
+}

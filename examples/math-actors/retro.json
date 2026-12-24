@@ -1,0 +1,19 @@
+{
+  "schema": "shuyu-retro/v1",
+  "project": "math-actors",
+  "date": "2026-12-24",
+  "duration": 24,
+  "referenceTrials": [
+    {
+      "lesson": "arm-path",
+      "axis": "visual",
+      "source": "《数学漫步之旅》第二季第 3 集《非欧几何学》，H02",
+      "referenceAt": [48.44,51.68],
+      "observation": "手沿内侧落下，手肘外撑，握拳停留再贴腰。举起后贴近头部。",
+      "change": "在六个原创角色上复用相同片段，按体型计算触腰、抬手和贴头位置。第二组从第 12 秒重演。",
+      "at": [3.5,6.2],
+      "evidence": "动作测试按角色坐标验证两侧手腕相对腰和头的停点，另测十种姿势在六种体型上的有序组合。导出后抽帧核对两组。未做用户表演验收。",
+      "outcome": "unclear"
+    }
+  ]
+}

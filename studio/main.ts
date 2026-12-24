@@ -24,6 +24,8 @@ const ops = new Set([
   'draft',
   'chat',
   'metrics',
+  'lessons',
+  'record-trial',
   'preview',
   'publish',
   'posting-settings',
@@ -230,6 +232,7 @@ ipcMain.handle('studio', async (event, op: string, params: Record<string, unknow
     params = { ...review.params, review: review.token }
   }
   const guarded = ![
+    'lessons',
     'folder',
     'open',
     'list',

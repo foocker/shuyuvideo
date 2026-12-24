@@ -194,10 +194,11 @@ export function Create({
   busy,
 }: {
   close: () => void
-  create: (id: string, title: string, mode: string) => void
+  create: (id: string, title: string, mode: string, style: string) => void
   busy: boolean
 }) {
   const [mode, setMode] = useState('explainer'),
+    [style, setStyle] = useState('warm'),
     [title, setTitle] = useState(''),
     [id, setId] = useState('')
   const [fallback] = useState(() => 'film-' + Date.now().toString(36))
@@ -207,7 +208,7 @@ export function Create({
         className="modal"
         onSubmit={(e) => {
           e.preventDefault()
-          if (title.trim()) create(id || fallback, title.trim(), mode)
+          if (title.trim()) create(id || fallback, title.trim(), mode, style)
         }}
       >
         <div className="line">
@@ -250,6 +251,24 @@ export function Create({
                 {mode === k && <Check />}
               </strong>
               <small>{s}</small>
+            </button>
+          ))}
+        </div>
+        <div className="line art-options" role="group" aria-label="画面风格">
+          {['warm', 'line-art'].map((k) => (
+            <button type="button" key={k} aria-pressed={style === k} onClick={() => setStyle(k)}
+              className={style === k ? 'on' : 'border'}>
+              <svg viewBox="0 0 64 40" aria-hidden="true">
+                <rect width="64" height="40" rx="5" fill={k === 'warm' ? '#f4f2ec' : '#060606'} />
+                <g stroke={k === 'warm' ? '#385953' : 'white'} fill={k === 'warm' ? '#9ac9b7' : 'none'}>
+                  <circle cx="32" cy="20" r="15" />
+                  <ellipse cx="32" cy="20" rx="7" ry="15" />
+                  <ellipse cx="32" cy="20" rx="15" ry="6" fill="none" />
+                </g>
+                <circle cx="45" cy="17" r="2.8" fill={k === 'warm' ? '#b64d35' : '#ff961d'} />
+              </svg>
+              {k === 'warm' ? '数语暖白' : '黑白线条风'}
+              {style === k && <Check />}
             </button>
           ))}
         </div>

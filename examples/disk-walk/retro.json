@@ -1,0 +1,19 @@
+{
+  "schema": "shuyu-retro/v1",
+  "project": "disk-walk",
+  "date": "2026-12-23",
+  "duration": 14,
+  "referenceTrials": [
+    {
+      "lesson": "walk-scale",
+      "axis": "visual",
+      "source": "《数学漫步之旅》第二季第 3 集《非欧几何学》",
+      "referenceAt": [365.6, 409.6],
+      "observation": "先露出圆盘的边界，随后镜头停稳。居民走到不同位置时，步幅、身高和随身尺一起变小。",
+      "change": "全景推进在 2.1 秒结束，3.5 秒起步。用模型投影每次落脚，四步留一个同姿势的身高参照。末段再开固定 3.5 倍的局部图，保留全景。",
+      "at": [0, 14],
+      "evidence": "tests/motion_runtime.cjs 对 420 个时刻倒序取样，核对落脚、两段腿长、握点和尺长。第一版帽子挡了说明，末尾分数越过圆盘。调整字位后抽查 2.9、4.27、10.5、12.4 秒等画面。只验证动作和构图，未做观众测试。",
+      "outcome": "worked"
+    }
+  ]
+}
