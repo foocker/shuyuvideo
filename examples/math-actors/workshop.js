@@ -8,7 +8,9 @@ const arms={auto:'跟随姿势',rest:'垂手',offer:'摊掌',hip:'叉腰',brace:
 const poses={rest:'站立',present:'介绍',chest:'按胸',brace:'撑肘',hips:'叉腰',ears:'抓耳',
   shrug:'摊手',think:'托腮',point:'指向',wave:'挥手'};
 const clips={demo:'连续试镜',insist:'按胸叉腰',puzzle:'抓耳思考',explain:'指向讲解',greet:'挥手问候'};
-const dances={lock:'叉腰贴耳',flick:'交替侧踢',arc:'双臂划弧',star:'开合跳',slide:'横向并步',
+const dances={stamp:'顿足',offering:'捧起',wings:'振翅',sun:'画日',weave:'穿梭步',crane:'单足展臂',
+  harvest:'俯身采撷',vault:'三次腾跃',listen:'倾听',pulse:'击胸应和',flame:'向上旋臂',rain:'祈雨',
+  lock:'叉腰贴耳',flick:'交替侧踢',arc:'双臂划弧',star:'开合跳',slide:'横向并步',
   cross:'交叉抬腿',ripple:'手臂波浪',shuffle:'碎步',swing:'摆荡',spring:'屈膝跳',bow:'行礼'};
 function menu(id,labels){
   for(const [v,text] of Object.entries(labels))$('#'+id).add(new Option(text,v));

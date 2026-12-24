@@ -98,6 +98,8 @@ class DirectingTests(unittest.TestCase):
         lesson = report['lessons'][0]
         self.assertEqual(lesson['lesson'], 'dance')
         self.assertIn('ShuyuDance.compile', lesson['action'])
+        self.assertIn('ShuyuDance.procession', lesson['action'])
+        self.assertIn('重心', lesson['check'])
         self.assertIn('支撑脚', lesson['check'])
 
     def test_method_evidence_is_an_analogy_only(self):
