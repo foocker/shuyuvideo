@@ -11,7 +11,7 @@ vm.runInThisContext(readFileSync(path.join(assets,'vendor/kontra.min.js'),'utf8'
 globalThis.MotionPathPlugin = require(path.resolve(assets,'vendor/MotionPathPlugin.min.js')).MotionPathPlugin;
 for (const name of ['camera.js', 'transitions.js', 'travel.js', 'construction.js', 'footsteps.js', 'surveyor.js',
                     'line-art.js', 'line-actor.js', 'illustrator.js', 'sprite-rig.js', 'pen-actor.js', 'pen-skin.js',
-                    'math-model.js','actor-motion.js','dance.js','landmarks.js','math-skin.js','math-actor.js']) {
+                    'math-model.js','actor-motion.js','dance.js','landmarks.js','math-skin.js','math-feet.js','math-actor.js']) {
   vm.runInThisContext(readFileSync(path.join(assets, 'lib', name), 'utf8'));
 }
 const camera = globalThis.ShuyuCamera;
@@ -28,6 +28,47 @@ function captureFrame(t,sideAngle,join=0){
     sides:[-1,1].map(s=>({upper:[.6*s,.8],lower:[.25*s,-.84],palm:s*sideAngle,
       knee:[s*.46,-.95],ankle:[s*.29,0]}))};
 }
+test('kneeling flips the heel and sole without reversing the toes or shifting a planted foot',()=>{
+  for(const preset of Object.keys(ShuyuMathModel.presets)){
+    const model=ShuyuMathModel.model({preset});
+    const row=captureFrame(0,0);
+    row.sides[0].knee=[-.32,0];
+    row.sides[0].ankle=[-1.28,0];
+    for(const footwear of ['bare','shoes']){
+      const pair=[false,true].map(mirror=>{
+        const base=ShuyuLandmarks.compile(model,[row],{mirror});
+        const pose=[{yaw:-84,pitch:5,kneel:true},{yaw:66,pitch:0}];
+        const f=ShuyuMathFeet.fit(model,base.at(0),pose,{mirror,footwear,near:1});
+        const k=mirror?1:0,foot=f.feet[k],plant=f.feet[1-k];
+        assert.equal(f.near,1-k);
+        assert.ok(foot.calcaneus[1]<0 && foot.instep[1]>0);
+        assert.ok(plant.calcaneus[1]>0);
+        assert.ok((mirror?-1:1)*(foot.toe[0]-foot.heel[0]) < -25);
+        if(footwear==='shoes')assert.ok(foot.sole[1]<0 && plant.sole[1]>0);
+        for(const a of f.feet)close(a.ankle[1]+Math.max(...a.outline.map(p=>p[1]))+a.edge,0);
+        return [foot.ankle,foot.calcaneus,foot.instep,...foot.toes.map(t=>t.center)];
+      });
+      pair[0].forEach(([x,y],i)=>{close(x,-pair[1][i][0]);close(y,pair[1][i][1])});
+    }
+  }
+});
+
+test('a horizontal leg can roll the instep through a half turn independently of lift',()=>{
+  const model=ShuyuMathModel.model({preset:'orbit'}),row=captureFrame(0,0);
+  row.sides[0].ankle=[-1.4,-.95];
+  const base=ShuyuLandmarks.compile(model,[row]);
+  const at=turn=>ShuyuMathFeet.fit(model,base.at(0),[
+    {yaw:-82,pitch:5,turn},{yaw:-18,pitch:0}
+  ],{footwear:'shoes'}).feet[0];
+  const up=at(1),down=at(0);
+  assert.ok(up.sole[1]<0 && down.sole[1]>0);
+  assert.ok(up.toe[0]<-25 && down.toe[0]<-25);
+  assert.ok(up.toes[0].center[1]<up.toes[4].center[1]);
+  assert.ok(down.toes[0].center[1]>down.toes[4].center[1]);
+  assert.deepEqual(up.ankle,down.ankle);
+  assert.throws(()=>at(2),TypeError);
+});
+
 test('tracked hands unwrap across pi, mirror by side, and follow the selected body',()=>{
   for(const preset of Object.keys(ShuyuMathModel.presets)){
     const m=ShuyuMathModel.model({preset});

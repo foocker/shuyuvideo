@@ -181,6 +181,28 @@ dancer.render(start+(end-start)*.5,{x:960,ground:940,scale:1.25});
 
 离线处理可复用 [motion/tracking.py](../../motion/tracking.py)，只依赖 NumPy。对于输入为 192×256 的 RTMW 模型，`decode_simcc(x,y,boxes)` 按每帧的裁框还原坐标。每个框依次是左、上、宽、高，输入图像应已按模型规范处理。`fill_joints(times,points)` 返回补点后的像素和原始可信度掩码。逐段复核长缺口以及始终不可信的关节。分清支撑期、将离地高度换算为负值后，使用 `plant_foot(times,ankle,knee)` 固定每一段支撑脚，返回修正后的踝、膝坐标。检测器、权重、原片与人物轨迹均无需装入公共库。
 
+## 跪姿、侧展和布鞋
+
+在 `landmarks.js` 之后加载 `assets/lib/math-feet.js`。用下例接管两条腿的绘制。每次取一帧新姿势，按镜像前的屏幕左右顺序传入双脚方向。`fit` 直接更新这一帧的膝、踝和接触点。
+
+```js
+const m = ShuyuMathModel.model({preset:'orbit'})
+const skin = ShuyuMathSkin.make(m)
+skin.Shin = ShuyuMathFeet.shin(m)
+const rig = ShuyuMathFeet.rig(ctx, skin)
+const mirror = false
+const track = ShuyuLandmarks.compile(m, frames, {mirror})
+function kneel(t) {
+  const f = ShuyuMathFeet.fit(m, track.at(t), [
+    {yaw:-84, pitch:5, kneel:true},
+    {yaw:66, pitch:0}
+  ], {mirror, near:1, footwear:'bare'})
+  rig.render(f)
+}
+```
+
+`yaw` 和 `pitch` 用度数，正面为零，向右偏转和脚尖向下为正。`turn` 沿脚踝到脚尖的轴翻转，0 表示常规支撑，1 表示半圈。省略时按抬脚高度过渡，跪姿后脚用 `kneel:true` 让脚背贴地。`near` 是前景腿的索引。`footwear:'shoes'` 使用同一朝向计算布鞋与鞋底。换视角时先确认脚尖方向，再看脚跟凸起和大脚趾在哪一侧。镜像同时交换前后腿。
+
 ## 依赖和验证
 
 沿用根项目锁定的 [Kontra.js 10.0.2](https://github.com/straker/kontra) 精灵图集与父子变换（MIT）和 [GSAP 3.14.2 MotionPathPlugin](https://gsap.com/docs/v3/Plugins/MotionPathPlugin/) 的路径测量与采样（GSAP 标准许可）。插件在离线包内约 22 KB。角色参数、插画、动作与接触约束由工作区维护。无需在线服务或外部角色工程。
