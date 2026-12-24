@@ -23,6 +23,7 @@ FILES = {
     'lib/sprite-rig.js': REPO / 'motion/runtime/sprite-rig.js',
     'lib/math-model.js': REPO / 'character/math-actor/math-model.js',
     'lib/math-skin.js': REPO / 'character/math-actor/math-skin.js',
+    'lib/math-feet.js': REPO / 'character/math-actor/math-feet.js',
     'lib/actor-motion.js': REPO / 'motion/runtime/actor-motion.js',
     'lib/dance.js': REPO / 'motion/runtime/dance.js',
     'lib/landmarks.js': REPO / 'motion/runtime/landmarks.js',
