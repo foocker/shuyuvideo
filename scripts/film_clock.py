@@ -7,6 +7,10 @@ from validation.render_check import composition
 from validation.validate import timeline as validate_timeline
 
 
+class MissingClock(ValueError):
+    """A rough shot may exist before the project has a composition clock."""
+
+
 class Layers(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -96,7 +100,7 @@ def resolve(folder):
         if not shots and duration:
             shots = [dict(id='main', start=0, end=duration)]
     if not shots or number(duration) <= 0:
-        raise ValueError('Missing shot timings and composition duration')
+        raise MissingClock('Missing shot timings and composition duration')
     shots.sort(key=lambda r: r['start'])
     ids = set()
     for i, shot in enumerate(shots, 1):

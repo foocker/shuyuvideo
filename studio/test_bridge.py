@@ -34,7 +34,11 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(self.call('list')[0]['title'], '数语验证')
         with self.assertRaises(ValueError):
             self.call('create', title='重复', mode='explainer')
-        bridge.run(dict(op='create', id='story', title='无声动画', mode='story-animation'))
+        created = bridge.run(dict(op='create', id='story', title='无声动画',
+                                  mode='story-animation', style='line-art'))
+        self.assertEqual(created['style'], 'line-art')
+        self.assertIn('style: line-art', (self.root / 'films/story/BRIEF.md').read_text(encoding='utf-8'))
+        self.assertIn('style: warm', (self.src / 'BRIEF.md').read_text(encoding='utf-8'))
         docs = bridge.run(dict(op='open', id='story'))['docs']
         self.assertNotIn('script', docs)
         self.assertIn('direction', docs)
@@ -89,6 +93,46 @@ class StudioTests(unittest.TestCase):
         for op, payload in [('metrics', {'bilibili': {'plays':'30'}}),('chat',[{'role':'user','text':'hello'}])]:
             self.call(op,value=payload)
             self.assertEqual(self.call('open')[op], payload)
+
+    def test_trial_feedback_is_explicit_and_preserves_existing_reviews(self):
+        (self.src / 'SCRIPT.md').write_text('双曲圆盘里的步长', encoding='utf-8')
+        result = self.call('lessons')
+        self.assertEqual(result['lessons'][0]['lesson'], 'walk-scale')
+        path = self.src / 'retro.json'
+        self.assertFalse(path.exists())
+        note = self.src / 'STUDIO-REVIEW.md'
+        note.write_text('留在本片', encoding='utf-8')
+        (self.src / 'voice-timings.json').write_text('{"duration":12,"lines":[]}', encoding='utf-8')
+        trial = dict(lesson='walk-scale', change='镜头停稳后再走', evidence='逐帧核对握点',
+                     outcome='worked', at=[4, 10])
+        for override in (dict(at=[4, 13]), dict(lesson='oops'), dict(evidence=' '), dict(outcome='')):
+            with self.assertRaises(ValueError):
+                self.call('record-trial', **{**trial, **override})
+        self.assertFalse(path.exists())
+        self.assertEqual(self.call('record-trial', **trial)['count'], 1)
+        original = path.read_bytes()
+        with self.assertRaises(ValueError):
+            self.call('record-trial', **trial)
+        self.assertEqual(self.call('record-trial', **{**trial, 'outcome':'failed', 'at':[1,2]})['count'], 2)
+        self.assertEqual(next((self.out / 'studio/history/retro').glob('*.json')).read_bytes(), original)
+        self.assertEqual(note.read_text(encoding='utf-8'), '留在本片')
+        self.assertEqual(self.call('lessons')['lessons'][0]['history'], [])
+        next_film = bridge.run(dict(op='create',id='next-film', title='双曲圆盘', mode='explainer'))
+        self.assertEqual(next_film['lessons'], ['walk-scale'])
+        text = (self.root / 'films/next-film/DIRECTION.md').read_text(encoding='utf-8')
+        self.assertIn('先查失败片段', text)
+        self.assertNotIn('逐帧核对握点', text)
+        path.write_text('{}')
+        with self.assertRaises(ValueError):
+            self.call('record-trial', **trial)
+        self.assertEqual(path.read_text(), '{}')
+
+    def test_unclocked_rough_shot_has_no_invented_duration(self):
+        self.call('record-trial', lesson='handoff', change='指向画面中央', evidence='镜头没有跟上手指',
+                  outcome='unclear', at=[1, 2.5])
+        record = bridge.data(self.src / 'retro.json')
+        self.assertNotIn('duration', record)
+        self.assertEqual(record['referenceTrials'][0]['at'], [1, 2.5])
 
     def test_collection_editor_defaults_and_saves_without_upload(self):
         import posting

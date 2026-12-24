@@ -25,6 +25,16 @@ class RuntimeBundleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='motion-runtime-', dir=evidence) as tmp:
             assets = Path(tmp) / 'assets'
             prepare.prepare_libraries(assets)
+            css = assets / 'style/tokens.css'
+            warm = (ROOT / 'style/tokens.css').read_bytes()
+            self.assertEqual(css.read_bytes(), warm)
+            brief = Path(tmp) / 'BRIEF.md'
+            brief.write_text('---\nstyle: "line-art"\n---\n', encoding='utf-8-sig')
+            prepare.prepare_libraries(assets)
+            self.assertIn('--shuyu-background: #060606', css.read_text(encoding='utf-8'))
+            brief.write_text('---\nstyle: warm\n---\nstyle: line-art\n', encoding='utf-8')
+            prepare.prepare_libraries(assets)
+            self.assertEqual(css.read_bytes(), warm)
             result = subprocess.run(['node', str(ROOT / 'tests/motion_runtime.cjs'), str(assets)],
                                     cwd=ROOT, capture_output=True, text=True, encoding='utf-8')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

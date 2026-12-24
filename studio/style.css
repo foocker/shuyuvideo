@@ -644,6 +644,42 @@ aside.assistant {
 .document {
   background: white;
 }
+.shot-lessons {
+  padding: 8px 22px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  flex: 0 0 auto;
+  max-height: 48%;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.7;
+  user-select: text;
+}
+.shot-lessons summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+.shot-lessons article, .shot-lessons form {
+  margin: 10px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+.shot-lessons :is(input, textarea, select) {
+  background: white;
+  border: 1px solid var(--line);
+  padding: 5px 8px;
+  border-radius: 6px;
+  width: 100%;
+}
+.shot-lessons :is(input, textarea, select):focus {
+  border-color: var(--accent);
+}
+.shot-lessons textarea {
+  field-sizing: content;
+  max-height: 105px;
+}
 .doc-head,
 footer {
   padding: 12px 22px;
@@ -822,6 +858,8 @@ audio {
   z-index: 4;
 }
 .modal {
+  max-height: 96vh;
+  overflow: auto;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -845,6 +883,8 @@ audio {
   vertical-align: middle;
   margin-left: 7px;
 }
+.art-options button { flex: 1; justify-content: flex-start; }
+.art-options svg:first-child { width: 54px; height: 34px; }
 .toast {
   position: fixed;
   bottom: 22px;

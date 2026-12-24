@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数语 · 2D Sprite 试镜</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#151719;color:#f7f4ec;font:15px/1.6 'Microsoft Yahei',sans-serif}
+main{margin:auto;max-width:1480px;padding:24px 32px}
+header,section,footer,figure>div{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;margin:0 0 17px}h1{font-size:24px;margin:0}
+small,span,p{font-size:14px;color:#b2b6bc}figure{flex:1;min-width:0;margin:0;overflow:hidden;background:#0c0d0f;border-radius:10px}
+figure>div{padding:10px 16px;justify-content:space-between}figure+figure>div{color:#8be5d5}
+canvas{display:block;width:100%;background:#0c1013}
+button,select,a{cursor:pointer;background:#22272b;border:1px solid #424a50;padding:7px 15px;border-radius:7px;color:#f6f0e8;font:inherit}
+button:hover{border-color:#b2b9b9}input{accent-color:#7ce3cb}input[type=range]{width:100%;margin:18px 0}
+output{margin-left:auto;color:#b9c9cd;font:15px Consolas,monospace}#toggle{background:#f3efe4;color:#111;min-width:85px}
+#hotspots{margin:20px 0;gap:8px}#hotspots button{font-size:14px}#full{margin-left:auto}
+#metrics{font-size:14px;color:#82e1cc}
+@media(max-width:770px){main{padding:10px}figure{flex:auto}span{display:none}button,select{padding:5px 9px}}
+</style>
+<main>
+<header><div><h1>绘图员 · 手指描出一圈正弦</h1><small>黑白线条风　/　角色动作试镜</small></div>
+<label><input type="checkbox" id="bones"> 显示关节和落脚</label></header>
+<section>
+<figure id="old"><div>旧版动作库 <span>肘腕坐标插值</span></div><canvas width="1280" height="720"></canvas></figure>
+<figure><div>Kontra.js 版 <span>分层贴图与固定骨长</span></div><canvas width="1280" height="720"></canvas></figure>
+</section>
+<input type="range" id="seek" min="0" max="719" value="0" step="1" aria-label="逐帧定位">
+<footer>
+<button id="toggle">暂停</button><button id="prev">上一帧</button><button id="next">下一帧</button>
+<select id="rate" aria-label="速度"><option value=".25">0.25 ×</option><option value=".5">0.5 ×</option><option value="1" selected>1 ×</option></select>
+<label><input id="loop" type="checkbox" checked> 循环</label><output id="clock"></output></footer>
+<section id="hotspots">
+<button data-t="1.3">迈步</button><button data-t="3.43">抬肘</button><button data-t="3.96">接触</button><button data-t="5.22">转腕</button>
+<button data-t="6.41">收肘</button><button data-t="9.6">收手</button><button id="full">只看新版</button>
+</section>
+<div id="metrics"></div>
+<p>左侧用旧版绘图员重演同一条轨迹，保留旧版的上身造型。右侧新增双腿和手型序列，脚步与肘腕分别求解。两边共用同一时钟和圆上的目标点。指尖误差由手指贴图的锚点计算。</p>
+</main>
+<script src="assets/vendor/kontra.min.js"></script>
+<script src="assets/lib/line-art.js"></script>
+<script src="assets/lib/line-actor.js"></script>
+<script src="assets/lib/illustrator.js"></script>
+<script src="assets/lib/sprite-rig.js"></script>
+<script src="assets/lib/pen-actor.js"></script>
+<script src="assets/lib/pen-skin.js"></script>
+<script src="scene.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const [left,right]=[...document.querySelectorAll('canvas')].map((v,i)=>PenScene.create(v,i===0));
+let running=true,position=0,previous=performance.now();
+function paint(){
+  const n=Math.min(719,Math.floor(position)),t=n/60;
+  if(!$('old').hidden)left.draw(t);
+  const s=right.draw(t,$('bones').checked);
+  $('seek').value=n;
+  $('clock').value=t.toFixed(3)+' s　　'+(n+1)+' / 720';
+  const [x,y]=right.actor.rig.world('hand',70),[a,b]=PenScene.sample(t).target;
+  const delta=.94*Math.hypot(x-a,y-b);
+  $('metrics').textContent='上臂 126　前臂 117　大腿 140　小腿 136　　'+
+    (s.contact?'指尖接触误差 '+delta.toFixed(3)+' px':'手指未接触');
+}
+function play(value){
+  running=value;previous=performance.now();
+  if(value&&position>=719)position=0;
+  $('toggle').textContent=value?'暂停':'播放';
+}
+function seek(n){play(false);position=Math.max(0,Math.min(719,n));paint()}
+function tick(now){
+  if(running){
+    position+=(now-previous)/1000*60*Number($('rate').value);
+    if(position>=720){if($('loop').checked)position%=720;else seek(719)}
+    paint();
+  }
+  previous=now;requestAnimationFrame(tick);
+}
+$('seek').oninput=()=>seek(Number($('seek').value));
+$('prev').onclick=()=>seek(Math.floor(position)-1);
+$('next').onclick=()=>seek(Math.floor(position)+1);
+$('toggle').onclick=()=>play(!running);
+$('full').onclick=()=>{$('old').hidden=!$('old').hidden;$('full').textContent=$('old').hidden?'并排看':'只看新版';paint()};
+$('bones').onchange=paint;
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>seek(Math.round(Number(b.dataset.t)*60)));
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('select,input[type=checkbox]'))return;
+  const btn={ArrowLeft:'prev',ArrowRight:'next',' ':'toggle'}[e.key];
+  if(btn){e.preventDefault();$(btn).click()}
+});
+paint();requestAnimationFrame(tick);
+</script>
+</html>

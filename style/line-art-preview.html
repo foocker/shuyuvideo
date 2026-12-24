@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>直径所对的圆周角 · 数语黑白线条风</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="line-art.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;display:grid;place-items:center;min-height:100vh;background:#17181b;font:15px var(--shuyu-font)}
+main{width:min(96vw,1280px,143vh);margin:12px auto}
+header,footer{display:flex;align-items:center;gap:20px;padding:14px 0}
+header{justify-content:space-between}
+span{font-size:14px;color:#b8c2c6}
+canvas{width:100%;display:block;cursor:pointer;touch-action:none}
+button{background:none;border:1px solid #787c80;color:white;padding:8px 14px;border-radius:6px;cursor:pointer}
+button:hover{background:#272829}
+input{flex:1;min-width:50px;accent-color:var(--shuyu-emphasis)}
+output{min-width:5em;font:15px Consolas,monospace}
+@media(max-width:600px){header,footer{gap:8px}span{display:none}button{padding:6px}}
+</style>
+<main>
+<header><strong>直径所对的圆周角为什么是直角？</strong><span>黑白线条风　/　原创角色试镜</span></header>
+<canvas width="1280" height="720" aria-label="绘图员指向直径，圆心将三角形分成两个等腰三角形。两对相等的角拼成一个平角。"></canvas>
+<footer>
+<button id="toggle">暂停</button><input aria-label="进度" type="range" min="0" max="16" value="0" step=".01">
+<output></output><button id="drag">拖动圆上的点</button></footer>
+</main>
+<script src="../motion/runtime/line-art.js"></script>
+<script src="../character/line-actor/line-actor.js"></script>
+<script src="../character/line-actor/illustrator.js"></script>
+<script>
+'use strict';
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
+const art=ShuyuLineArt.create(ctx),{ease,lerp}=ShuyuLineArt;
+const {layer,path,line,oval}=art,{guide:teal,focus:gold,white}=art.palette;
+const bg=art.sky(1280,720,440,400);
+const pose=ShuyuLineActor.gestures([[0,'hips'],[.74,'hips'],[1.42,'point'],[4.2,'point'],
+  [4.91,'insist'],[8.3,'insist'],[9.12,'point'],[14.7,'point'],[15.65,'hips']]);
+const center=[854,410],r=294,scale=.88;
+const A=[center[0]-r,center[1]],B=[center[0]+r,center[1]];
+const {PI,cos,sin}=Math;
+const origin=ShuyuIllustrator.tip(pose(2)).map((v,i)=>A[i]-v*scale);
+function arc(x,y,R,start,end,color,width,fill=false){
+  const p=new Path2D();
+  if(fill)p.moveTo(x,y);
+  p.arc(x,y,R,start,end);
+  if(fill)p.closePath();
+  path(p,fill?color+'45':null,color,width);
+}
+function mark([x,y],col,R=6){oval(x,y,R,R,col,'#090909',1.7)}
+function draw(t,angle){
+  const theta=angle??(1.95-1.23*ease(t,10.85,12.36)+1.81*ease(t,12.36,14.07)-.58*ease(t,14.07,15.57));
+  const P=[center[0]+r*cos(theta),center[1]-r*sin(theta)];
+  const alpha=theta/2,beta=PI/2-alpha;
+  const pupil=(P[1]-211)/150;
+  const blink=at=>ease(t,at-.06,at)-ease(t,at+.075,at+.16);
+  ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.drawImage(bg,0,0);
+  const v=ease(t,1.4,2.14);
+  const compass=ease(t,2.14,3.4);
+  if(v){
+    line(...A,lerp(A[0],B[0],v),A[1],white,2.8);
+    mark(A,white);
+    if(v===1){mark(B,white);mark(center,white,5)}
+  }
+  if(compass)arc(...center,r,PI,PI+compass*PI,'#c9cac7',2);
+  if(t>3.37){
+    for(const x of [A,B]){
+      const u=ease(t,3.4,4.32);
+      line(...x,lerp(x[0],P[0],u),lerp(x[1],P[1],u),white,2.8);
+    }
+    const u=ease(t,4.45,5.15);
+    line(...center,lerp(center[0],P[0],u),lerp(center[1],P[1],u),white,1.8);
+    // The three radii share one tick. Mark all three, then compare the base angles.
+    layer(0,0,1,0,()=>{
+      for(const [x,y] of [A,B,P]){
+        const dx=(x-center[0])/r,dy=(y-center[1])/r;
+        const mx=(center[0]+x)/2,my=(center[1]+y)/2;
+        line(mx-9*dy,my+9*dx,mx+9*dy,my-9*dx,white,2.4);
+      }
+    },ease(t,5.12,5.5));
+    const alphaIn=ease(t,5.54,6.12),betaIn=ease(t,6.32,6.91);
+    const show=ease(t,6.94,7.42);
+    const ox=854,oy=637;
+    layer(0,0,1,0,()=>line(ox-216,oy,ox+216,oy,'#aaa',1.6),show);
+    // Place the two angles at P side by side, and a matching pair from A and B.
+    const sectors=[
+      [P,PI-theta,alpha,PI,teal,alphaIn],
+      [P,beta,beta,PI+alpha,gold,betaIn],
+      [A,-alpha,alpha,1.5*PI,teal,alphaIn],
+      [B,PI,beta,1.5*PI+alpha,gold,betaIn]
+    ];
+    sectors.forEach(([[x,y],from,size,to,color,opacity],i)=>{
+      if(!opacity)return;
+      arc(x,y,54,from,from+size*opacity,color,2.7,true);
+      const move=ease(t,7.15+i*.32,8.27+i*.32);
+      if(move){
+        const a=lerp(from,to,move);
+        arc(lerp(x,ox,move),lerp(y,oy,move),54+55*move,a,a+size,color,2.5,true);
+      }
+    });
+    mark(P,gold,8);
+    layer(0,0,1,0,()=>{
+      ctx.font='26px Georgia, serif';ctx.textAlign='center';ctx.fillStyle=white;
+      ctx.fillText('90°',ox-64,674);ctx.fillText('90°',ox+64,674);
+      line(ox,oy-127,ox,oy+6,white,2);
+      layer(...P,1,beta,()=>path('M0 29H29V0',null,white,3.2));
+    },ease(t,9.34,10.24));
+  }
+  layer(...origin,scale,0,()=>ShuyuIllustrator.draw(art,pose(t),{
+    gaze:[.13+.83*ease(t,.24,.68),lerp(.88,pupil,ease(t,2.86,3.44))],
+    blink:blink(.6)+blink(4.4)+blink(9)+blink(13.5),brow:ease(t,3,4)-ease(t,9.3,10.2)
+  }));
+  if(v)mark(A,white);
+}
+const toggle=document.getElementById('toggle'),drag=document.getElementById('drag');
+const scrub=document.querySelector('input'),output=document.querySelector('output');
+let t=0,running=true,interactive=false,prev=performance.now(),angle=1.95;
+function render(){
+  draw(t,interactive?angle:null);scrub.value=t;output.textContent=t.toFixed(1)+' / 16';
+}
+function tick(now){
+  if(running){t=(t+Math.min(.1,(now-prev)/1000))%16;render()}
+  prev=now;requestAnimationFrame(tick);
+}
+function control(playing,manual=false){
+  interactive=manual;running=playing;
+  toggle.textContent=running?'暂停':'播放';drag.textContent=manual?'回到动画':'拖动圆上的点';
+  if(manual)t=10.7;
+  render();
+}
+function move(e){
+  if(!interactive||!canvas.hasPointerCapture(e.pointerId))return;
+  const rect=canvas.getBoundingClientRect();
+  const a=Math.atan2(Math.max(0,center[1]-(e.clientY-rect.top)*720/rect.height),(e.clientX-rect.left)*1280/rect.width-center[0]);
+  angle=Math.max(.42,Math.min(PI-.42,a));render();
+}
+canvas.onpointerdown=e=>{
+  if(!interactive){control(!running);return}
+  canvas.setPointerCapture(e.pointerId);move(e);
+};
+canvas.onpointermove=move;
+toggle.onclick=()=>control(!running);
+scrub.oninput=()=>{t=+scrub.value;control(false)};
+drag.onclick=()=>{if(interactive){t=0;control(true)}else control(false,true)};
+render();requestAnimationFrame(tick);
+</script>
+</html>

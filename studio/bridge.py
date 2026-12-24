@@ -14,6 +14,7 @@ from uuid import uuid4
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / d) for d in ('scripts', 'writing', 'sound', 'publish', 'cover')]
 import audio_state
+import directing
 import film_clock
 import handoff
 import manuscript
@@ -22,6 +23,7 @@ import storyboard
 import spoken
 import targets
 from start import start_film
+from validation import accumulation
 from workspace import config, inside, projects, output_dir, project_lock
 
 DOCS = {'ideas': 'IDEAS.md', 'brief': 'BRIEF.md', 'script': 'SCRIPT.md',
@@ -137,6 +139,59 @@ def save(src, out, req):
                 target.write(path.read_bytes())
         manuscript.atomic_write(path, text)
     return document(src, out, kind)
+
+
+def lesson_report(key, src):
+    report = directing.project_lessons(key, src, root=ROOT)
+    catalog = accumulation.load(ROOT / 'scripts/templates/lessons.json')
+    report['catalog'] = {k: {'title': r['title'], 'reference': r['reference'],
+                             'observation': r['observation'], 'check': r['check']} for k, r in catalog.items()}
+    report['reference'] = directing.REFERENCE
+    return report
+
+
+def append_trial(key, src, folder, out, req):
+    catalog = accumulation.load(ROOT / 'scripts/templates/lessons.json')
+    lesson = req['lesson']
+    if lesson not in catalog:
+        raise ValueError('请选择已有的试拍方法')
+    for field in ('change', 'evidence'):
+        if not isinstance(req[field], str) or not req[field].strip() or len(req[field]) > 2000:
+            raise ValueError('请写下实际改动和可核查的证据，每项不超过 2000 字')
+    row = catalog[lesson]
+    trial = dict(lesson=lesson, axis='visual', source=directing.REFERENCE,
+                 referenceAt=row['referenceAt'], observation=row['observation'],
+                 at=req['at'], change=req['change'].strip(), evidence=req['evidence'].strip(),
+                 outcome=req['outcome'])
+    path = local(src, 'retro.json')
+    raw = path.read_bytes() if path.exists() else None
+    record = json.loads(raw.decode('utf-8-sig')) if raw is not None else dict(
+        schema='shuyu-retro/v1', project=key, date=datetime.now().date().isoformat())
+    errors = accumulation.check_retro(record)
+    if errors or record['project'] != key:
+        raise ValueError('请先核对已有的 retro.json ' + ' / '.join(errors))
+    duration = record.get('duration')
+    try:
+        duration = film_clock.resolve(folder)['duration']
+    except film_clock.MissingClock:
+        pass  # Unclocked rough shots can still supply a review interval.
+    if duration is not None:
+        record.setdefault('duration', duration)
+    trials = record.setdefault('referenceTrials', [])
+    if trial in trials:
+        raise ValueError('这一条已记录')
+    trials.append(trial)
+    errors = accumulation.check_retro(record)
+    if errors or (duration is not None and trial['at'][1] > duration):
+        raise ValueError('请核对试拍记录和起止秒数 ' + ' / '.join(errors))
+    content = json.dumps(record, ensure_ascii=False, allow_nan=False, indent=2) + '\n'
+    if raw is not None:
+        backup = local(out, 'studio/history/retro/' + datetime.now().strftime('%Y%m%d-%H%M%S-%f') + '.json')
+        backup.parent.mkdir(parents=True, exist_ok=True)
+        with backup.open('xb') as stream:
+            stream.write(raw)
+    manuscript.atomic_write(path, content)
+    return {'count': len(trials)}
 
 
 def assets():
@@ -291,8 +346,10 @@ def run(req):
     if op == 'create':
         if not ID.fullmatch(key):
             raise ValueError('请使用小写字母、数字、短横线或下划线作为作品编号')
-        return start_film(key, req['mode'], title=req['title'])
+        return start_film(key, req['mode'], title=req['title'], style=req.get('style', 'warm'))
     src, entry, out = film(key)
+    if op == 'lessons':
+        return lesson_report(key, src)
     if op in ('voice-pauses', 'voice-preview', 'voice-version'):
         import voice_edit
         with project_lock(out):
@@ -340,6 +397,8 @@ def run(req):
         import posting
         return posting.run(req, src, out)
     with project_lock(out):
+        if op == 'record-trial':
+            return append_trial(key, src, out if entry.get('build') else src, out, req)
         if op == 'clip':
             return clip(out, movie_paths(key, entry, out)[0], req)
         if op == 'save':

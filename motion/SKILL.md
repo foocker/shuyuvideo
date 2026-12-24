@@ -15,16 +15,21 @@ description: 设计数语教学动画的对象动作、镜头运动与场景转�
 | --- | --- |
 | 按旁白逐笔作图，跟随笔尖，标记直角与等长关系，退淡辅助线 | [分层作图](references/visual-explanation.md#按旁白分层作图)，源码 `runtime/construction.js` |
 | 对象动作的准备、运动、接触、停稳与读取时间 | [动作规范](references/principles.md) |
+| 新人物、数学纹样、不同体型复用同一段表演、按身体位置贴腰或贴头 | [数学人物工坊与动作片段](../examples/math-actors/README.md) · `runtime/actor-motion.js` |
+| 黑白线条风，分层贴图、关节旋转、眼睑与手型换帧、固定骨长、屈臂时的肘腕轨迹和指尖跟踪 | [Kontra.js 试镜与接入](../examples/sprite-actor/README.md) · [风格](../style/line-art.md) |
 | 公式逐项揭示、分组归并、物体与曲线联动，以及引擎选择 | [动画与公式一起讲解](references/formula-explanation.md)（制作指引，非新增运行时） |
 | 推近、拉远、平移、局部聚焦再回到全景 | [镜头 API](references/camera.md)，源码 `runtime/camera.js` |
 | 硬切、交叉淡化、对象延续、推入切换 | [转场 API](references/transitions.md)，源码 `runtime/transitions.js` |
 | 沿曲线行走、连续转向、按路程同步脚步 | [连续行走路径](references/travel.md)，源码 `runtime/travel.js` |
+| 地面上落脚的位置和人物大小取决于数学模型，角色要持尺、指向和行走 | [圆盘里的等长步](../examples/disk-walk/README.md)，`runtime/footsteps.js` 与 [测绘员](../character/surveyor/surveyor.js) |
 | 选择 2D、Manim、Three.js 或 Blender，安排白模、相机、材质和参考片 | [图形与三维制作](references/graphics-pipeline.md) |
 | 路径、对象衔接和倒序取样检查 | [动作检查](references/checks.md)，实现位于 `checks/` |
 
 `shuyu.ps1 prepare <项目>`将运行时打包到作品的`assets/lib/`：`camera.js`提供`ShuyuCamera`，`transitions.js`提供`ShuyuTransitions`和`ShuyuMotionChecks`，`travel.js`提供`ShuyuTravel`，`construction.js`提供`ShuyuConstruction`。作品使用包内资源，源码只在本模块维护。
 
 ## 设计动作
+
+用 `shuyu learn <项目> --focus "人物缩小，尺和步长怎样变"` 查同类试拍的时间与证据。先检查局部尺度与镜头缩放是否混在一起，再看地面接触、手掌握点和小尺寸可读性。若用过所列做法，按[复盘流程](../docs/REFERENCE-REVIEW.md)记录实际表现，包括失败和待验证的结果。
 
 需要在实现前减少镜头歧义时，按 [镜头动作脚本](references/action-script.md) 简要记下表达意图、可见变化、时序和验收证据，只为实际风险展开细节。随后阅读 [动作规范](references/principles.md)。先明确主动作、接触点和必须保持的数学关系，再决定准备、运动、接触、停稳及读取时间。只选能解决当前问题的动画原则，不固定阶段比例，不强制每个对象弹跳或变形。
 

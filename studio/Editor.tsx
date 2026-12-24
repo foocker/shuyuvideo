@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Save, History, FileOutput, ChevronDown, Play, Code, PanelsTopLeft } from 'lucide-react'
 import { api, labels, type Project, type Doc, type Kind, type View } from './types'
+import { Lessons } from './Lessons'
 
 export function Editor({
   p,
@@ -131,6 +132,9 @@ export function Editor({
           </button>
         )}
       </div>
+      {(kind === 'direction' || kind === 'review') && (
+        <Lessons key={p.id + kind} id={p.id} review={kind === 'review'} />
+      )}
       {doc.locked && (
         <div className="notice line">
           旧稿由构建脚本管理，导入后可独立编辑。<button onClick={importDoc}>导入旧稿</button>

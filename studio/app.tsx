@@ -225,9 +225,9 @@ function App() {
     notify('已放入草稿，核对后按 Ctrl+S 保存')
     return true
   }
-  function create(id: string, title: string, mode: string) {
+  function create(id: string, title: string, mode: string, style: string) {
     job('正在创建作品', async () => {
-      await api('create', { id, title, mode })
+      await api('create', { id, title, mode, style })
       setCreating(false)
       setFilter('')
       await refresh(id, 'ideas')

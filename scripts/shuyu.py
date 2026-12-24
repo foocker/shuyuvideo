@@ -91,7 +91,7 @@ def main(argv=None):
     if target.is_file() and Path(sys.prefix).resolve() != target.parent.parent.resolve():
         return subprocess.call([str(target), '-X', 'utf8', str(Path(__file__).resolve()), *argv], cwd=ROOT)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['setup', 'start', 'list', 'layout', 'doctor', 'test', 'math', 'writing', 'listen', 'cover', 'deliver', 'publish', 'validate',
+    parser.add_argument('command', choices=['setup', 'start', 'learn', 'list', 'layout', 'doctor', 'test', 'math', 'writing', 'listen', 'cover', 'deliver', 'publish', 'validate',
                                          'prepare', 'draft', 'render', 'check', 'snapshot', 'preview', 'status',
                                          'timeline', 'remix', 'exec'])
     parser.add_argument('args', nargs=argparse.REMAINDER)
@@ -102,6 +102,9 @@ def main(argv=None):
     if opts.command == 'start':
         from start import main as start_main
         return start_main(args)
+    if opts.command == 'learn':
+        from directing import main as learn_main
+        return learn_main(args)
     if opts.command == 'status':
         if len(args) != 1:
             parser.error('Use shuyu status <project>')

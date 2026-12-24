@@ -20,11 +20,13 @@ import json
 import math
 from pathlib import Path
 import re
+
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFECTS = ROOT / 'docs/defects.json'
 METHODS = ROOT / 'studies/methods.md'
+LESSONS = ROOT / 'scripts/templates/lessons.json'
 OUTCOMES = ('worked', 'unclear', 'failed')
 REFERENCE_AXES = ('pacing', 'voice', 'visual', 'sound')
 # Shared code reaches films as copies under assets/; only authored files count as use.
@@ -71,14 +73,19 @@ def check_defects(register=None):
 
 def check_retro(retro, duration=None):
     errors = []
-    if retro.get('schema') != 'shuyu-retro/v1':
+    if not isinstance(retro, dict) or retro.get('schema') != 'shuyu-retro/v1':
         return ['schema must be shuyu-retro/v1']
     for field in ('project', 'date'):
-        if not retro.get(field):
+        if not isinstance(retro.get(field), str) or not retro[field].strip():
             errors.append(f'{field} is required')
+    for field in ('methods', 'defects'):
+        if not isinstance(retro.get(field, []), list) or not all(isinstance(x, dict) for x in retro.get(field, [])):
+            return errors + [f'{field} must be a list of objects']
     known_methods = method_ids()
     known_defects = {d['id'] for d in load(DEFECTS)['defects']}
-    duration = duration or retro.get('duration')
+    duration = duration if duration is not None else retro.get('duration')
+    if duration is not None and (type(duration) not in (float, int) or not math.isfinite(duration) or duration <= 0):
+        return errors + ['duration must be positive and finite']
     for i, use in enumerate(retro.get('methods', [])):
         where = f"methods[{i}] {use.get('id', '?')}"
         if not isinstance(use.get('id'), str) or not re.fullmatch(r'M\d+', use['id']):
@@ -90,17 +97,18 @@ def check_retro(retro, duration=None):
         if not use.get('purpose'):
             errors.append(f'{where}: purpose (the viewer obstacle it addressed) is required')
         span = use.get('at')
-        if not (isinstance(span, list) and len(span) == 2 and all(isinstance(t, (int, float)) for t in span)
+        if not (isinstance(span, list) and len(span) == 2 and all(type(t) in (int, float) and math.isfinite(t) for t in span)
                 and 0 <= span[0] < span[1] and (duration is None or span[1] <= duration)):
             errors.append(f'{where}: at must be [start, end] seconds inside the film')
     for i, found in enumerate(retro.get('defects', [])):
-        if found.get('id') not in known_defects:
+        if not isinstance(found.get('id'), str) or found.get('id') not in known_defects:
             errors.append(f"defects[{i}]: {found.get('id')!r} is not in docs/defects.json; register it first")
         if not found.get('fix'):
             errors.append(f'defects[{i}]: fix is required')
     trials = retro.get('referenceTrials', [])
     if not isinstance(trials, list):
         return errors + ['referenceTrials must be a list']
+    lessons = load(LESSONS) if any(isinstance(t, dict) and 'lesson' in t for t in trials) else {}
     for i, trial in enumerate(trials):
         where = f'referenceTrials[{i}]'
         if not isinstance(trial, dict):
@@ -108,6 +116,8 @@ def check_retro(retro, duration=None):
             continue
         if trial.get('axis') not in REFERENCE_AXES:
             errors.append(f'{where}: axis must be one of {REFERENCE_AXES}')
+        if 'lesson' in trial and (not isinstance(trial['lesson'], str) or trial['lesson'] not in lessons):
+            errors.append(f'{where}: unknown lesson; see scripts/templates/lessons.json')
         if trial.get('outcome') not in OUTCOMES:
             errors.append(f'{where}: outcome must be one of {OUTCOMES}')
         for field in ('source', 'observation', 'change', 'evidence'):
@@ -122,8 +132,9 @@ def check_retro(retro, duration=None):
     return errors
 
 
-def retro_files():
-    return sorted([*(ROOT / 'films').glob('*/retro.json'), *(ROOT / 'examples').glob('*/retro.json')])
+def retro_files(root=None):
+    root = root or ROOT
+    return sorted([*(root / 'films').glob('*/retro.json'), *(root / 'examples').glob('*/retro.json')])
 
 
 def summary(paths=None):
