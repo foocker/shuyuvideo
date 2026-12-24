@@ -1,0 +1,101 @@
+# 数学人物库
+
+[打开离线工坊](../../output/math-actors/project/workshop.html) · [六人试镜，24 秒](../../output/math-actors/reports/drafts/math-actors-full-60fps.mp4)
+
+## 使用
+
+在数语工作区根目录执行下列命令即可重建。工坊在第一步生成，用 Chrome 或 Edge 打开。不需要本地服务。
+
+```powershell
+.\shuyu.ps1 prepare math-actors --verify
+.\shuyu.ps1 check math-actors
+.\shuyu.ps1 draft math-actors --fps 60
+```
+
+1. 选原型，改头像、衣服、眼镜、比例和纹样。换原型会恢复它自己的参数，保留当前动作和时刻。
+2. 点「按胸叉腰」或「抓耳思考」，按空格暂停。在同一帧换体型，确认手贴腰和贴头的位置。勾选「关节」「腕迹」回看中间路径。左右方向键逐帧移动。
+3. 点「指向」，拖动画布内的金色点。超出可达范围会显示误差。可独立选左右手。左右按镜像前的画面定义。
+4. 「保存配置」下载设计、镜像、动作轨道与手动目标的 JSON。「导入配置」重建演出。「透明 PNG」只导出此刻的人物。速度选择只影响预览。目标坐标以工坊 1080 × 1000 的画布为准，新镜头按实际作图位置传目标。
+
+## 在另一部作品里复用
+
+`prepare` 自动复制以下运行时。依赖按此顺序加载。示例的 `draw` 由影片时间轴调用。换演员只改 `design`，换动作只改 `cues`，作图与指尖共同使用一个目标。
+
+```html
+<script src="assets/vendor/gsap.min.js"></script>
+<script src="assets/vendor/MotionPathPlugin.min.js"></script>
+<script src="assets/vendor/kontra.min.js"></script>
+<script src="assets/lib/line-art.js"></script>
+<script src="assets/lib/sprite-rig.js"></script>
+<script src="assets/lib/math-model.js"></script>
+<script src="assets/lib/actor-motion.js"></script>
+<script src="assets/lib/math-skin.js"></script>
+<script src="assets/lib/math-actor.js"></script>
+<canvas id="actor" width="1280" height="720"></canvas>
+<script>
+const ctx = document.querySelector('#actor').getContext('2d')
+const {clip} = ShuyuActorMotion
+const design = {preset:'nova', cloth:'gradient', sleeve:'symbols', glasses:true}
+const cues = [
+  {at:0, pose:'rest'},
+  ...clip('insist', {start:.3}),
+  ...clip('explain', {start:2.4, speed:1.1})
+]
+const actor = ShuyuMathActor.create(ctx, {design, cues})
+function draw(t) {
+  ctx.clearRect(0,0,1280,720)
+  const target = [610,220]
+  const s = actor.render(t,{x:330,ground:672,scale:1,target})
+  if (s.arms[1].contact) {
+    ctx.fillStyle = '#f5c775'
+    ctx.beginPath()
+    ctx.arc(...target,6,0,2*Math.PI)
+    ctx.fill()
+  }
+}
+draw(4.4)
+</script>
+```
+
+工坊导出的对象可直接传给 `ShuyuMathActor.create(ctx, config)`。镜像用 `actor.render(t,{x,ground,scale,facing:config.mirror?-1:1,target})`。换整条动作轨用 `actor.play(cues,{walk,blinks})`。若使用 `config.mode === 'demo'` 的演示圆轨迹，见 [stage.js](stage.js) 的 `target` 和 `place`。该轨迹属于镜头，人物库接收任意二维目标。
+
+## 造型与部件
+
+| 参数 | 可选值与单位 |
+| --- | --- |
+| `preset` | `atlas` 白发学者、`nova` 绘图师、`quill` 青年学者、`delta` 三角、`orbit` 圆、`grid` 方格 |
+| `face`、`glasses` | `beard / bun / curls / triangle / circle / square`，眼镜为布尔值 |
+| `cut` | `jacket / dress / vest` |
+| `cloth`、`sleeve` | 衣身和衣袖分别使用 `triangles / quads / circles / symbols / gradient / plain` |
+| `ink / paper / thread / accent` | 底色、主线、纹样和点缀色，六位十六进制 |
+| `shoulders / waist / torso / arm / leg / pitch` | 半肩宽、半腰宽、躯干长度、上臂长、大腿长、纹样间距，按角色坐标像素计。头部倍率为 `head`。范围见 `ShuyuMathModel.limits` |
+
+[造型参数](../../character/math-actor/math-model.js)定义比例、肩、腰、太阳穴和骨长。[图集](../../character/math-actor/math-skin.js)只在创建时绘制。数学符号使用矢量路径。梯度流沿标量场 `y + 0.78 k sin(x/k) sin(y/k)` 的梯度方向进行中点积分，`k = 1.75 pitch`。这些纹样是装饰，若用于数学论证，应换成当题模型并单独核算。
+
+- 衣纹扩展可用 `wardrobe.patterns.gradient = (ctx,{box,pitch,thread,part,model}) => {...}` 替换一个纹样槽。画布已裁到该衣片，`box` 为局部贴图的左上角及宽高。
+- 美术部件可用 `wardrobe.textures` 覆盖。按 [精灵图集约定](../sprite-actor/README.md) 制作，部件清单见 `ShuyuActorMotion.slots`。眼睛有 9 帧，每手有 29 帧，依次从拳到张掌到伸出食指。上臂和前臂、手的默认朝向均沿局部正 Y 轴。手型末帧指尖位于 `(0, model.finger)`。
+- 同造型多人同场可共用 `skin:actor.skin`，保留各自独立的时间和位置。不同体型要根据各自骨长重新生成图集。
+
+## 驱动与动作设计
+
+[动作驱动](../../motion/runtime/actor-motion.js)在装配时预计算路径，按绝对时间求姿态。[装配器](../../character/math-actor/math-actor.js)将人物坐标变换到镜头坐标。外层相机变换另算。
+
+| 接口 | 用法 |
+| --- | --- |
+| `clip(name,{start,speed,mirror})` | 展开按胸叉腰 `insist`、抓耳思考 `puzzle`、指向讲解 `explain`、挥手问候 `greet`。速度为正数，镜像互换左右臂并反转身体倾角 |
+| `{at,pose,over}` | `at` 是到达姿势的秒数，`over` 为此前的过渡时长。先写起始姿势。各段按时间递增，过渡不得互相覆盖 |
+| `pose` | `rest / present / chest / brace / hips / ears / shrug / think / point / wave`。可独立覆盖 `left / right` 手臂和 `lean / tilt / dip / brow` 躯干、头、重心和眉毛 |
+| `left / right` | `rest / offer / chest / brace / hip / ear / chin / point / wave`。也可给出下方自定义姿势 |
+| `walk` | 例如 `{start:0,end:1.62,from:-92,steps:4}`。相对终点从左侧 92 个角色单位入场，交替落脚。适合正面短距离走位 |
+| `blinks` | 眨眼时刻的秒数组。空数组关闭 |
+| `actor.sample(t,placement)` | 只计算，不绘制。返回角色坐标下的局部部件姿态 `pose`，以及镜头坐标下的 `arms / legs / neck / hip`。与 `render` 返回数据相同 |
+| `placement` | `x / ground / scale / facing` 指定站位、地面高度、整体倍率和方向。目标 `target:[x,y]`，视线 `look:[x,y]` |
+| `arms[k]` | `origin / joint / end` 分别为肩、肘、腕。完全指向时查看 `tip / contact / error`，误差按镜头像素计。非指向状态时 `error` 为 null，`tip` 仅表示伸直食指后的预测点 |
+
+新手势可写 `{at:2,pose:'rest',right:{elbow:[.5,.63],wrist:[.3,.16],turn:1.77,shape:.5}}`。以该侧肩为原点，向身体外侧为正 X、向下为正 Y，坐标单位为上臂长。掌从向下往外转为正，角度用弧度。手型 0、1、2 对应握拳、张掌、指向，中间值取过渡帧。换体型先看轮廓，再开腕迹。不要把某一人物的屏幕像素写进通用动作。
+
+## 依赖和验证
+
+沿用根项目锁定的 [Kontra.js 10.0.2](https://github.com/straker/kontra) 精灵图集与父子变换（MIT）和 [GSAP 3.14.2 MotionPathPlugin](https://gsap.com/docs/v3/Plugins/MotionPathPlugin/) 的路径测量与采样（GSAP 标准许可）。插件在离线包内约 22 KB。角色参数、插画、动作与接触约束由工作区维护。无需在线服务或外部角色工程。
+
+`node tests/motion_runtime.cjs output/math-actors/project/assets` 覆盖六个原型的有序姿势组合、连续试镜的关节长度、腰和头的位置、手指接触、脚底及倒序定位。示例里的模型和动作均为原创。当前范围是正面和小角度偏转的两臂双足角色。背面转身、复杂遮挡和任意图片自动绑定需要另做美术或骨架。
