@@ -93,6 +93,13 @@ class DirectingTests(unittest.TestCase):
         self.assertEqual(lesson['counts'], {'worked': 0, 'unclear': 1, 'failed': 0})
         self.assertIn('projectedLimb', lesson['action'])
 
+    def test_dance_uses_foot_support_and_spacing(self):
+        report = directing.suggest(self.root, 'next', '舞会先双人舞再群舞')
+        lesson = report['lessons'][0]
+        self.assertEqual(lesson['lesson'], 'dance')
+        self.assertIn('ShuyuDance.compile', lesson['action'])
+        self.assertIn('支撑脚', lesson['check'])
+
     def test_method_evidence_is_an_analogy_only(self):
         path = self.trial('old', 'worked')
         data = accumulation.load(path)
