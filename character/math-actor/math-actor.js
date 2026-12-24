@@ -37,6 +37,12 @@
     }
     return {model:m,skin:parts,rig,render,sample,
       play(track,options){act=driver(m,track,options)},
+      landmarks(frames,options){
+        if(!root.ShuyuLandmarks)throw Error('Load landmarks.js before playing tracked poses');
+        const {at,start,end}=root.ShuyuLandmarks.compile(m,frames,options);
+        act=at;
+        return {start,end};
+      },
       dance(moves,options){
         if(!root.ShuyuDance)throw Error('Load dance.js before playing a dance');
         const track=root.ShuyuDance.compile(m,moves,options);
