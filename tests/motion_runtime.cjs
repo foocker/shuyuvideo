@@ -11,7 +11,7 @@ vm.runInThisContext(readFileSync(path.join(assets,'vendor/kontra.min.js'),'utf8'
 globalThis.MotionPathPlugin = require(path.resolve(assets,'vendor/MotionPathPlugin.min.js')).MotionPathPlugin;
 for (const name of ['camera.js', 'transitions.js', 'travel.js', 'construction.js', 'footsteps.js', 'surveyor.js',
                     'line-art.js', 'line-actor.js', 'illustrator.js', 'sprite-rig.js', 'pen-actor.js', 'pen-skin.js',
-                    'math-model.js','actor-motion.js','math-skin.js','math-actor.js']) {
+                    'math-model.js','actor-motion.js','dance.js','math-skin.js','math-actor.js']) {
   vm.runInThisContext(readFileSync(path.join(assets, 'lib', name), 'utf8'));
 }
 const camera = globalThis.ShuyuCamera;
@@ -22,6 +22,43 @@ const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
 
 vm.runInThisContext(readFileSync(path.join(__dirname,'../examples/math-actors/stage.js'),'utf8'));
 const gap=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+
+test('dance steps keep ground contacts, mirrored landings and leg lengths on each model',()=>{
+  const {moves,compile}=ShuyuDance;
+  for(const preset of Object.keys(ShuyuMathModel.presets)){
+    const m=ShuyuMathModel.model({preset});
+    const take=compile(m,moves),other=compile(m,moves,{mirror:true,bpm:90});
+    close(take.duration,4*moves.length);
+    let air=0,last;
+    for(let i=0;i<=take.duration*60;i++){
+      const t=i/60,p=take.at(t),r=other.stance(t*120/90);
+      if(p.feet.every(f=>!f.support))air++;
+      p.feet.forEach(({ankle,support},k)=>{
+        const leg=p.legs[k];
+        close(gap(leg.origin,leg.joint),m.thigh);
+        close(gap(leg.joint,leg.end),m.shin);
+        close(gap(leg.end,ankle),0);
+        close(ankle[0],-r.feet[1-k].ankle[0]);close(ankle[1],r.feet[1-k].ankle[1]);
+        assert.ok(ankle[1]<=-m.sole);
+        if(support){
+          close(ankle[1],-m.sole);
+          if(last?.feet[k].support)close(gap(ankle,last.feet[k].ankle),0);
+        }
+        if(i%240===0)close(ankle[0],(2*k-1)*(m.hip+15));
+        if(last)assert.ok(gap(ankle,last.feet[k].ankle)<m.thigh*.19);
+      });
+      for(const arm of p.arms){
+        assert.ok(gap(arm.origin,arm.joint)<=m.upper+1e-6);
+        assert.ok(gap(arm.joint,arm.end)<=m.lower+1e-6);
+      }
+      last=p;
+    }
+    assert.ok(air>180);
+    assert.deepEqual(take.at(.837),compile(m,moves).at(.837));
+  }
+  assert.throws(()=>compile({},['unknown']));
+  assert.throws(()=>compile({},['bow'],{bpm:0}));
+});
 test('all math characters share one score, planted feet, waist contacts and moving fingertip',()=>{
   const {model,driver}=ShuyuMathActor;
   const {cues,walk,target}=MathStage;

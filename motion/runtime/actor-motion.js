@@ -191,7 +191,8 @@
   const slots=[...limbSlots('left','Thigh','Shin','Foot'),...limbSlots('right','Thigh','Shin','Foot'),
     {id:'body'},{id:'head',parent:'body'},{id:'eyes',parent:'head'},{id:'brows',parent:'head'},
     {id:'frames',parent:'head'},...limbSlots('left','Upper','Lower','Hand'),...limbSlots('right','Upper','Lower','Hand')];
-  function driver(m,cues=[{at:0,pose:'rest'}],{walk,blinks=[.84,2.58,4.61,6.65,9.68,12.2]}={}){
+  function driver(m,cues=[{at:0,pose:'rest'}],{walk,stance,blinks=[.84,2.58,4.61,6.65,9.68,12.2]}={}){
+    if(stance!==undefined&&(typeof stance!=='function'||walk))throw TypeError('Choose one foot track');
     const at=compile(m,cues);
     if(!Array.isArray(blinks)||!blinks.every(Number.isFinite))throw TypeError('Invalid blink times');
     const config=walk?{...walk}:null;
@@ -199,13 +200,15 @@
     return function sample(t,{target,look=target}={}){
       if(!Number.isFinite(t)||[target,look].some(p=>p!==undefined&&!validPoint(p)))throw TypeError('Invalid time or target');
       const {a,b,u,body:[tilt,nod,dip,brow]}=at(t);
-      const gait=steps(m,t,config),{feet,swing,lift}=gait,pose={},legs=[],arms=[];
+      const gait=stance?stance(t):steps(m,t,config),{feet,swing=0,lift=0}=gait,pose={},legs=[],arms=[];
       const breathing=sin(3.2*t);
-      const lean=tilt+.01*breathing+.04*swing;
-      const hip=[gait.x-4*swing,-m.sole-m.thigh*(1.956-.038*lift-.38*dip)+.57*breathing];
+      const lean=tilt+.01*breathing+.04*swing+(gait.lean??0);
+      const hip=[gait.x-4*swing,-m.sole-m.thigh*(1.956-.038*lift-.38*dip)+.57*breathing-(gait.rise??0)];
       for(let k=0;k<2;k++){
         const dx=feet[k].ankle[0]-hip[0]-(2*k-1)*m.hip;
-        hip[1]=max(hip[1],feet[k].ankle[1]-Math.sqrt((m.thigh+m.shin-1)**2-dx*dx));
+        const reach=(m.thigh+m.shin-1)**2-dx*dx;
+        if(!(reach>=0))throw RangeError('Foot outside lateral reach');
+        hip[1]=max(hip[1],feet[k].ankle[1]-Math.sqrt(reach));
       }
       const neck=advance(hip,lean-PI/2,m.torso);
       const head=nod+.017*sin(3.2*t-.48)+.023*swing;

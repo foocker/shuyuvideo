@@ -9,6 +9,7 @@
 <script src="assets/lib/sprite-rig.js"></script>
 <script src="assets/lib/math-model.js"></script>
 <script src="assets/lib/actor-motion.js"></script>
+<script src="assets/lib/dance.js"></script>
 <script src="assets/lib/math-skin.js"></script>
 <script src="assets/lib/math-actor.js"></script>
 <script src="stage.js"></script>
@@ -69,6 +70,9 @@ p,footer{font-size:13px;color:#aeb0aa;line-height:1.8;margin:10px 0 0}
 <aside>
 <h2>动作片段</h2>
 <div class="grid" id="clips"></div>
+<hr><h2>全身舞步</h2>
+<label class="row">八拍<select id="dance"><option value="">选择舞步</option></select></label>
+<label class="row">每分钟<select id="tempo"><option>90</option><option selected>120</option><option>150</option></select></label>
 <hr><h2>单个姿势</h2>
 <div class="grid" id="poses"></div>
 <hr><h2>手臂组合</h2>

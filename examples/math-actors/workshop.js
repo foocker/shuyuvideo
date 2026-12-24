@@ -8,12 +8,15 @@ const arms={auto:'跟随姿势',rest:'垂手',offer:'摊掌',hip:'叉腰',brace:
 const poses={rest:'站立',present:'介绍',chest:'按胸',brace:'撑肘',hips:'叉腰',ears:'抓耳',
   shrug:'摊手',think:'托腮',point:'指向',wave:'挥手'};
 const clips={demo:'连续试镜',insist:'按胸叉腰',puzzle:'抓耳思考',explain:'指向讲解',greet:'挥手问候'};
+const dances={lock:'叉腰贴耳',flick:'交替侧踢',arc:'双臂划弧',star:'开合跳',slide:'横向并步',
+  cross:'交叉抬腿',ripple:'手臂波浪',shuffle:'碎步',swing:'摆荡',spring:'屈膝跳',bow:'行礼'};
 function menu(id,labels){
   for(const [v,text] of Object.entries(labels))$('#'+id).add(new Option(text,v));
 }
 menu('preset',{atlas:'白发学者',nova:'绘图师',quill:'青年学者',delta:'三角先生',orbit:'圆小姐',grid:'方格先生'});
 menu('face',faceNames);menu('cut',{jacket:'燕尾服',dress:'长裙',vest:'马甲'});
 menu('cloth',motifs);menu('sleeve',motifs);menu('left',arms);menu('right',arms);
+menu('dance',dances);
 for(const [id,text] of Object.entries({pitch:'间距',head:'头部',shoulders:'肩宽',waist:'腰宽',torso:'躯干',arm:'手臂',leg:'大腿'})){
   const [lo,hi]=limits[id],line=document.createElement('label');
   line.className='row';line.textContent=text;
@@ -38,9 +41,11 @@ function sync(){
 }
 function rebuild(next){
   const updated=ShuyuMathActor.create(ctx,{design:next,...config});
+  if(config?.dance)updated.dance([mode],config.dance);
   actor=updated;design=next;sync();
 }
 function track(name){
+  if(Object.hasOwn(dances,name))return {dance:{bpm:Number($('#tempo').value)}};
   if(name==='demo')return {cues:MathStage.cues,walk:MathStage.walk};
   if(Object.hasOwn(clips,name))return {cues:[{at:0,pose:'rest'},...ShuyuActorMotion.clip(name)]};
   const cue={at:.78,pose:name};
@@ -51,10 +56,16 @@ function setMode(name,override){
   mode=name;
   for(const el of document.querySelectorAll('[data-name]'))el.classList.toggle('active',el.dataset.name===mode);
   config=override||track(name);
-  actor.play(config.cues,config);
-  duration=name==='demo'?12:Math.max(3,config.cues.at(-1).at+1);
+  $('#dance').value=config.dance?name:'';
+  if(config.dance){
+    $('#tempo').value=config.dance.bpm;
+    duration=actor.dance([name],config.dance);
+  }else{
+    actor.play(config.cues,config);
+    duration=name==='demo'?12:Math.max(3,config.cues.at(-1).at+1);
+  }
   $('#time').max=duration;
-  $('#mode').textContent=clips[name]||poses[name]||'导入片段';
+  $('#mode').textContent=clips[name]||poses[name]||dances[name]||'导入片段';
   custom=null;t=0;play(true);
 }
 function play(value){playing=value;$('#play').textContent=value?'暂停':'播放'}
@@ -65,6 +76,15 @@ for(const [list,id] of [[clips,'clips'],[poses,'poses']])for(const [name,text] o
   $('#'+id).append(btn);
 }
 for(const id of ['left','right'])$('#'+id).onchange=()=>setMode(Object.hasOwn(poses,mode)?mode:'rest');
+$('#dance').onchange=e=>{
+  $('#left').value=$('#right').value='auto';
+  setMode(e.target.value||'demo');
+};
+$('#tempo').onchange=()=>{
+  if(!config.dance)return;
+  const phase=t/duration,wasPlaying=playing;
+  setMode(mode);t=phase*duration;play(wasPlaying);
+};
 $('#preset').onchange=e=>{custom=null;rebuild({preset:e.target.value})};
 let queued=false;
 for(const id of inputKeys)$('#'+id).oninput=()=>{
@@ -83,6 +103,11 @@ for(const id of inputKeys)$('#'+id).oninput=()=>{
 function placement(time){
   const m=actor.model,scale=Math.min(1.52,850/m.standHeight,485/(m.shoulders+m.upper*2.43));
   const facing=$('#mirror').checked?-1:1;
+  if(config.dance){
+    const stride=mode==='slide'?.71*m.thigh:0;
+    const factor=Math.min(scale,485/(m.shoulders+3.28*m.upper+stride),870/(m.standHeight+.61*m.thigh+m.upper*2.35-120*m.head));
+    return {x:540-facing*factor*stride,ground:927,scale:factor,facing};
+  }
   const pos={x:540,ground:927,scale,facing};
   const targetTime=mode==='demo'?time:9.76;
   const p=MathStage.place(m,targetTime,pos);
@@ -109,6 +134,11 @@ function draw(clean=false){
   }
   $('#report').textContent=bits.length?bits.every(a=>a.contact)?'指尖已接触目标':
     '指尖距目标 '+Math.max(...bits.map(a=>a.error)).toFixed(1)+' px':'';
+  if(config.dance){
+    const supports=s.legs.filter(l=>l.support).length;
+    $('#report').textContent='第 '+Math.min(8,1+Math.floor(8*t/duration))+' 拍 · '+
+      (supports===2?'双脚支撑':supports===1?'单脚支撑':'腾空');
+  }
   if($('#rig').checked){
     for(const b of [...s.arms,...s.legs]){
       ctx.lineWidth=4;ctx.strokeStyle='#75e9c6';ctx.beginPath();
@@ -162,14 +192,16 @@ $('#load').onchange=async e=>{
   const file=e.target.files[0];if(!file)return;
   try{
     const d=JSON.parse(await file.text());
-    if(d.schema!=='shuyu-actor/v1'||!d.design||!Array.isArray(d.cues)||d.cues.length>500||
-       !(Object.hasOwn(poses,d.mode)||Object.hasOwn(clips,d.mode))||
+    const dance=Object.hasOwn(dances,d.mode);
+    if(d.schema!=='shuyu-actor/v1'||!d.design||
+       (dance?![90,120,150].includes(d.dance?.bpm)||d.target!=null:
+         !Array.isArray(d.cues)||d.cues.length>500||!(Object.hasOwn(poses,d.mode)||Object.hasOwn(clips,d.mode)))||
        d.target!=null&&(!Array.isArray(d.target)||d.target.length!==2||!d.target.every(Number.isFinite)))
       throw Error('无效的人物配置');
-    const params={cues:d.cues,walk:d.walk};
-    ShuyuActorMotion.driver(model(d.design),d.cues,params);
+    const params=dance?{dance:{bpm:d.dance.bpm}}:{cues:d.cues,walk:d.walk};
+    if(!dance)ShuyuActorMotion.driver(model(d.design),d.cues,params);
     rebuild(d.design);setMode(d.mode,params);
-    for(const id of ['left','right'])$('#'+id).value=d.cues.at(-1)[id]||'auto';
+    for(const id of ['left','right'])$('#'+id).value=dance?'auto':d.cues.at(-1)[id]||'auto';
     $('#mirror').checked=!!d.mirror;custom=d.target||null;
   }catch(err){alert('无法导入。'+err.message)}
   e.target.value='';

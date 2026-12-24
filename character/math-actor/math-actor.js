@@ -36,7 +36,13 @@
       return frame;
     }
     return {model:m,skin:parts,rig,render,sample,
-      play(track,options){act=driver(m,track,options)}};
+      play(track,options){act=driver(m,track,options)},
+      dance(moves,options){
+        if(!root.ShuyuDance)throw Error('Load dance.js before playing a dance');
+        const track=root.ShuyuDance.compile(m,moves,options);
+        act=track.at;
+        return track.duration;
+      }};
   }
   root.ShuyuMathActor={create,model,driver};
 })(globalThis);

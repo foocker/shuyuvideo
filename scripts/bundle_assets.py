@@ -24,6 +24,7 @@ FILES = {
     'lib/math-model.js': REPO / 'character/math-actor/math-model.js',
     'lib/math-skin.js': REPO / 'character/math-actor/math-skin.js',
     'lib/actor-motion.js': REPO / 'motion/runtime/actor-motion.js',
+    'lib/dance.js': REPO / 'motion/runtime/dance.js',
     'lib/math-actor.js': REPO / 'character/math-actor/math-actor.js',
     'lib/pen-actor.js': REPO / 'character/line-actor/pen-actor.js',
     'lib/pen-skin.js': REPO / 'character/line-actor/pen-skin.js',
