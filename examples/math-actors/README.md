@@ -111,12 +111,40 @@ function drawDance(t){
 
 | 舞步 | 看哪里 |
 | --- | --- |
+| `stamp` 顿足、`pulse` 击胸、`weave` 穿梭步 | 看相邻的两次重音，下沉、收拳、前后交叉的次序应能区分 |
+| `offering` 捧起、`harvest` 采撷、`listen` 倾听 | 低重心时看手掌、膝盖、目光的相对位置 |
+| `crane` 单足展臂、`wings` 振翅、`vault` 三次腾跃 | 单足平衡与双足起跳分开看，注意高点和回落 |
+| `flame` 向上旋臂、`sun` 画日、`rain` 祈雨 | 从一侧依次抬手、绕头、双侧一起下落，观察不同节奏 |
 | `lock` 叉腰贴耳、`ripple` 手臂波浪、`arc` 双臂划弧 | 肘腕分开运动，躯干和头部反向平衡 |
 | `slide` 横向并步、`shuffle` 碎步、`cross` 交叉抬腿 | 比对落脚位置和支撑脚，给并步方向预留约 1.42 个大腿长的移动空间 |
 | `flick` 侧踢、`swing` 摆荡 | 重心移到支撑侧后，脚尖离地再落回 |
 | `star` 开合跳、`spring` 屈膝跳、`bow` 行礼 | 起跳前屈膝，空中双脚离地，落地缓冲。举手时给指尖留空间 |
 
 [舞步源文件](../../motion/runtime/dance.js)中的手臂轨迹以肩为原点，脚步用大腿长作单位。腿按踝点反求膝盖，横向移动时固定支撑脚，起跳时用抛物线确定离地高度。按拍编排的高度不用于真实重力模拟。要读取角色局部坐标，可用 `ShuyuDance.compile(model,moves,options).at(t)`。另有 `stance(t)` 可单独读取脚步、升降和横向重心。自定义脚步可传给 `ShuyuActorMotion.driver` 的 `stance`，不能与 `walk` 叠加。全身舞步测试逐帧核对六个原型的腿长、支撑、镜像、换速和倒序取样。
+
+### 围圈与分组
+
+同镜先分配不同的动作。比如一人重踏，一人维持单脚平衡，第三人用慢速的托举回应。暂停在起势、最开和最低处，遮住头像，检查身体轮廓能否区分。把齐跳留给需要全员同步的重拍。
+
+绕圈用 `procession` 预定落点，替换舞步自带的脚步。人物的肩、肘、腕、头和躯干仍按各自八拍表演。地面比例在落脚处计算。按实际位置排序，远处先画，近处后画。
+
+```js
+const beat=60/154;
+const path=ShuyuDance.procession(dancer.model,{
+  steps:16,secondsPerStep:beat,first:0,lift:.38,
+  project(step){
+    const a=.065*step;
+    return {x:960+705*Math.cos(a),ground:670+201*Math.sin(a),scale:.5+.08*Math.sin(a)};
+  }
+});
+dancer.dance(['flame','sun'],{bpm:154,footwork:path.footwork});
+function circleFrame(seconds){
+  const {x,ground,scale}=path.at(seconds);
+  return dancer.render(seconds,{x,ground,scale});
+}
+```
+
+首步抬起 `first` 指定的一侧（0 左，1 右），末步并拢，16 步走过编号 0 到 15 的 16 个落点。投影函数必须是连续的，单步距离要按角色比例控制在腿部可达范围内。支撑脚的检验在镜头变换前进行，比较连续帧的 `x + scale * ankleX` 和 `ground + scale * (ankleY + sole)`。
 
 ## 依赖和验证
 

@@ -23,6 +23,43 @@ const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
 vm.runInThisContext(readFileSync(path.join(__dirname,'../examples/math-actors/stage.js'),'utf8'));
 const gap=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 
+test('ensemble phrases differ in arm, leg and centre-of-mass trajectories',()=>{
+  const m=ShuyuMathModel.model({preset:'nova'});
+  const ids=['stamp','offering','wings','sun','weave','crane','harvest','vault','listen','pulse','flame','rain'];
+  const strokes=ids.map(id=>{
+    const {at}=ShuyuDance.compile(m,[id]);
+    return Array.from({length:32},(_,i)=>{
+      const {arms,feet,hip}=at((i+.5)/8);
+      return [hip,...arms.map(a=>a.end),...feet.map(f=>f.ankle)].flat();
+    }).flat();
+  });
+  for(let i=0;i<ids.length;i++)for(let j=0;j<i;j++){
+    const rms=Math.sqrt(strokes[i].reduce((s,x,k)=>s+(x-strokes[j][k])**2,0)/strokes[i].length);
+    assert.ok(rms>.22*m.upper,ids[i]+' vs '+ids[j]);
+  }
+});
+
+test('moving around a projected circle leaves each supporting foot at its landing mark',()=>{
+  const m=ShuyuMathModel.model({preset:'nova'}),dt=60/154;
+  for(const first of [0,1]){
+    const path=ShuyuDance.procession(m,{steps:16,secondsPerStep:dt,first,project:i=>({
+      x:960+705*Math.cos(i*.076),ground:670+201*Math.sin(i*.076),scale:.5+.08*Math.sin(i*.076)
+    })});
+    const dance=ShuyuDance.compile(m,['flame','sun'],{bpm:154,footwork:path.footwork});
+    let last=[];
+    for(let j=16*30;j>=0;j--){
+      const t=j*dt/30,p=path.at(t),f=dance.at(t);
+      last=f.feet.map(({support,ankle},k)=>{
+        close(gap(ankle,f.legs[k].end),0);
+        if(!support)return null;
+        const mark=[p.x+p.scale*ankle[0],p.ground+p.scale*(ankle[1]+m.sole)];
+        if(last[k])close(gap(mark,last[k]),0);
+        return mark;
+      });
+    }
+  }
+});
+
 test('dance steps keep ground contacts, mirrored landings and leg lengths on each model',()=>{
   const {moves,compile}=ShuyuDance;
   for(const preset of Object.keys(ShuyuMathModel.presets)){
