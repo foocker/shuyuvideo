@@ -42,12 +42,22 @@ def validate_registry(data: dict) -> dict:
         review = ref.get("qualityReview", {})
         status = review.get("status", "pending")
         approved = review.get("approvedDimensions", [])
+        ratings = review.get("ratings", {})
         if status not in {"pending", "approved", "rejected"}:
             raise ValueError(f"Invalid quality review status for {ref.get('id')}")
         if not set(approved).issubset(DIMENSIONS):
             raise ValueError(f"Unknown approved quality dimension for {ref.get('id')}")
         if not set(approved).issubset(set(ref.get("qualityDimensions", []))):
             raise ValueError(f"A reference cannot be approved outside its recorded dimensions: {ref.get('id')}")
+        if not isinstance(ratings, dict):
+            raise ValueError(f"Rubric ratings must be an object for {ref.get('id')}")
+        if not set(ratings).issubset(DIMENSIONS):
+            raise ValueError(f"Unknown rubric rating dimension for {ref.get('id')}")
+        if not set(ratings).issubset(set(ref.get("qualityDimensions", []))):
+            raise ValueError(f"A reference cannot be rated outside its recorded dimensions: {ref.get('id')}")
+        for dimension, score in ratings.items():
+            if isinstance(score, bool) or not isinstance(score, int) or score not in {1, 2, 3, 4}:
+                raise ValueError(f"Rubric ratings must be integers from 1 to 4 for {ref.get('id')}")
         if status == "approved":
             if (source.get("benchmarkEligible") is not True or not approved
                     or not review.get("reviewer") or not review.get("evidence")):
@@ -56,6 +66,12 @@ def validate_registry(data: dict) -> dict:
                 date.fromisoformat(review["reviewedAt"])
             except (KeyError, TypeError, ValueError) as exc:
                 raise ValueError(f"A valid reviewedAt date is required for {ref.get('id')}") from exc
+            missing = set(approved).difference(ratings)
+            if missing:
+                raise ValueError(f"Rubric ratings are required for approved dimensions of {ref.get('id')}")
+            below_threshold = [dimension for dimension in approved if ratings[dimension] < 3]
+            if below_threshold:
+                raise ValueError(f"Approved dimensions must score 3 or 4 in the Rubric for {ref.get('id')}")
         elif approved:
             raise ValueError(f"Only approved references may list approved dimensions: {ref.get('id')}")
     return data
@@ -91,6 +107,7 @@ def public_record(registry: dict, reference_id: str) -> dict:
         "doesNotEstablish": ref["doesNotEstablish"],
         "reviewStatus": review.get("status", "pending"),
         "approvedDimensions": approved,
+        "qualityRatings": {dimension: review.get("ratings", {})[dimension] for dimension in approved},
         "qualityBenchmark": bool(approved),
         "benchmarkEligible": source.get("benchmarkEligible") is True,
     }

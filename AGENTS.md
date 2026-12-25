@@ -41,6 +41,8 @@
 
 ### 2. 内容、数学与参考
 
+- 高质量参考片段、人工解读和成片复盘使用同一套[质量评估 Rubric](docs/QUALITY-RUBRIC.md)。按维度保留时间范围和证据，再把验证过的做法反馈到 writing、motion 或对应模块。
+
 - 讲解片涉及人物、历史或连续场景时，按需参考[人物线、概念线与场景线](writing/references/editing.md#让人物线概念线和场景线互相推动)，并与[数学视觉解释](motion/references/visual-explanation.md#场景与模型切换)一起规划。纯剧情动画继续按剧情动画文档中的故事结构规划。
 
 - 讲解片以[解释设计](writing/references/editing.md)和[动画推理](motion/references/visual-explanation.md)共同规划。先找观众卡住的一步，让主体的构造、变化或验证给出可见依据，旁白讲清动机、推理与条件。主镜头避免用整页文字和进场动效代替过程。检查视觉表达时看实际动作及镜头交接，保留用户对成片的最终判断。
