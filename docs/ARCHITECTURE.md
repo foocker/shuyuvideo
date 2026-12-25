@@ -1,161 +1,175 @@
-# 技术架构：一部数学科普视频怎样做出来
+# 技术架构：数语视频的制作与构建
 
-开工先按 [制作选项](PRODUCTION-OPTIONS.md) 选择讲解或无讲解模式，可用 `shuyu start <项目> --mode story-animation` 生成剧情动画的简报与导演稿。下表描述讲解片的依赖；无讲解模式以故事、分镜与粗动画为先，默认零人声、零台词、无配音字幕，由镜头时钟驱动，具体见 [剧情动画](../writing/references/story-animation.md)。
+本页说明项目配置、制作分支、镜头工具和作品产物如何衔接。全局执行顺序见 [工作区约定](../AGENTS.md)，模式和参数选择见 [制作选项](PRODUCTION-OPTIONS.md)，具体操作由各模块文档维护。
 
-一部讲解片分五层，自上而下依赖：
+## 1. 配置来源与工作区边界
 
-| 层 | 负责 | 工具 | 产物 |
-| --- | --- | --- | --- |
-| 1 口播稿 | 讲什么、按什么顺序讲；全片的时钟 | [writing](../writing/SKILL.md) 辅助构思与编辑，[规范](NARRATION.md) | `SCRIPT.md` 或 `SCRIPT.writing.md`、`narration.json` |
-| 2 数学核对 | 定义、推导、结论不出错 | `mathematics.md`；可选 [Astra](../math/README.md) 辅助审核 | 数学依据、审核记录 |
-| 3 镜头素材 | 每个镜头的主体动画 | Manim、HyperFrames、Three.js（见下） | 单个短片段或网页场景 |
-| 4 合成 | 排版、公式、Ω 角色、转场、镜头运动、字幕 | HyperFrames（HTML + GSAP + KaTeX） | `index.html` + `compositions/` |
-| 5 声音 | 配音、音效、混音、响度 | [sound/](../sound/README.md) | `narration.wav`、`final-mix.wav` |
+### 配置来源
 
-讲解模式写稿时规划画面承担的解释，口播稿先定稿，配音生成后得到逐词时间，画面实现按这些时间排。凡启用配音，都将配音正文与导演说明分开；写作模块的编辑入口和确定性导出见 [文件契约](../writing/references/files.md)。
+- `workspace.json` 管理项目级默认值、项目登记、输出根目录、运行环境和 HyperFrames 版本。
+- `style/registry.json`、`character/registry.json` 等模块注册表管理各自领域可选的风格、角色和资源。模块配置不代替项目配置。
+- `films/<作品>/BRIEF.md` 记录本片已确定的制作选择和范围。稿件、数学依据、角色清单与导演稿按本片需要分别保存。
+- `docs/reference-registry.json` 记录参考片段的证据范围和审核状态。它用于判断参考资格，不是镜头或项目运行配置。
 
-讲解模式制作顺序是：定稿与数学核对 → 按信息密度标记局部语速和停顿 → 生成配音并核对真实节奏 → 用实际语音时钟编排画面、字幕与动作 → 混音与成片检查。写稿阶段就考虑画面解释任务；节奏不合适时回到配音设置重生成时钟，再同步后续画面。详见 [语速与留白](NARRATION.md#信息密度语速与留白)。
+### 源码与产物
 
-无讲解模式先建立目标、阻碍、尝试与结果的因果分镜，数学规则影响行动；粗动画验证节奏后锁定镜头时钟，编排动画、非人声音效与无人声音乐。Omega 讲解层关闭，故事角色通过动作表达。声音链兼容 `voice-timings.json` 的 `lines: []` 与 `duration`，总长由镜头时钟写入并包含片尾，无需 TTS 或虚构词时间。只有用户明确要求画外音的剧情变体才实测配音并协调时间窗。
-
-封面由 [cover/](../cover/SKILL.md) 独立制作：定标题和开场钩子时选主体与短文案，保存本地图像及 `cover.json`，用 Pillow 排版。最后与视频成对交付；这一静态图片流程不依赖视频时间轴，也不会在每次构建时自动调用生图 API。
-
-[publish/](../publish/SKILL.md) 读取正式交付清单和作品发布配置，校验同一份 MP4 及底图，生成两站文案、独立封面和北京时间排期。`preview` 离线预览。最终交付的 `auto` 步骤由相邻 social-auto-upload 环境执行，分别记录 B 站和视频号的投稿状态。`render` 与 `deliver --check` 保持离线。
-
-定稿前可用关键姿态或粗动画试核心镜头的解释效果。用独立的配音配置调整语速与断句，通过 `shuyu listen` 带前后句复听。关键片段的节奏、构图与声音可借复刻案例做选段对照。 [文稿契约](../writing/references/files.md) · [参考片段对照](REFERENCE-REVIEW.md)
-
-## 工作区边界
-
-唯一配置在 [workspace.json](../workspace.json)，统一入口是根目录 `shuyu.ps1`（跨平台使用 `python scripts/shuyu.py`）。模块不再拥有独立输出根和安装环境。
+标准制作命令入口位于仓库根目录。项目源码按能力或作品归类，构建与渲染产物统一归属作品。
 
 ```text
-能力模块 + films/作品 + examples/示例
-                  │ shuyu prepare <项目>
-                  ▼
-       output/<项目>/project/   离线构建包
-                  │
-     check / snapshot / render
-                  ▼
-       reports/          renders/
-                  ▲
- shuyu math --project <项目> → math/<任务>/
+能力模块 + films/<作品>/ + examples/<案例>/
+                    │
+           shuyu prepare <作品>
+                    ▼
+             output/<作品>/
+              ├── project/       离线构建包
+              ├── reports/       检查报告
+              ├── renders/       预览与成片
+              └── math/<任务>/   数学片段任务
 ```
 
-- `writing/`、`cover/`、`motion/`、`math/`、`sound/`、`character/` 等保存公共代码和说明；源码按能力分工，生成物按作品归属。
-- `examples/` 保存跨模块验证样例；台阶和同胚已从模块内移入这里。
-- 公共命令使用根 `.venv` 与 `node_modules`。Astra 的 Manim 渲染优先使用 `envs/manim/.venv`，未安装时使用当前解释器；普通 `shuyu exec` 始终使用根环境。安装与版本归属见 [SETUP.md](SETUP.md)。
-- HyperFrames 版本由项目注册表选择。旧作品保留已验证版本，新项目继承默认版本；统一入口不强行升级历史渲染器。
-- 字体由 `style/fonts.json` 与 `scripts/font_assets.py` 管理，子集按内容缓存。构建包保留可搬运的离线副本及许可记录。
-- 历史影片的输出实体迁到 `output/<项目>/archive/`，原位置仅保留兼容链接。研究输入与来源证据不属于构建缓存。
+- 通过根目录 `shuyu.ps1` 工作，跨平台入口为 `python scripts/shuyu.py`。
+- `writing/`、`math/`、`motion/`、`style/`、`character/`、`sound/`、`cover/` 和 `publish/` 保存公共能力与对应文档。`examples/` 保存可复用的验证案例，`films/` 保存作品源码。
+- 普通 Python 命令使用根 `.venv`，Node 依赖使用根 `node_modules`。Manim 环境及安装选择见 [安装说明](SETUP.md)。
+- HyperFrames 版本按项目登记选择。新项目使用当前配置的默认版本，历史作品继续使用已验证版本，升级时单独验证。
+- 字体来源由 `style/fonts.json` 管理，本机路径由忽略的 `workspace.local.json` 提供。构建包携带所需字体副本，许可记录保留在内部素材记录中。
+- 历史输出实体位于 `output/<作品>/archive/`。原位置可能保留兼容链接，新功能使用根输出，不递归删除链接指向的归档内容。
+- `shuyu layout` 检查模块是否出现独立产物目录或私有依赖目录。迁移和安装细节见 [安装说明](SETUP.md)。
 
-`shuyu layout` 检查模块是否重新出现独立产物或依赖目录。安装与迁移说明见 [SETUP.md](SETUP.md)。
+## 2. 两种制作分支
 
-## 选哪个引擎做镜头
+进入分支前，先按 [制作选项](PRODUCTION-OPTIONS.md) 确认模式、Omega、Manim、旁白、字幕与风格，并记入作品简报。两种模式共用项目配置、素材准备、HyperFrames 合成和交付检查。讲解片以真实口播时钟协调画面，剧情动画以镜头时钟协调动作和声音。
 
-先按 [制作选项](PRODUCTION-OPTIONS.md) 落实模式及 Omega、Manim 等选择，写入作品 `BRIEF.md`。无讲解模式关闭 Omega 讲解层；Manim 在两种模式下仍可独立选择。用户选择优先；下表用于 `manim: auto` 的逐镜头判断。
+### 讲解片
 
-各引擎擅长的事不同。按**镜头主体**选，不按习惯选。
+1. 定稿口播结构并核对数学依据。写稿时先确定观众需要看见的解释过程。
+2. 按信息密度安排局部语速和停顿，必要时用粗动画或关键姿态检查核心解释。
+3. 生成配音并核对术语和真实节奏，得到实际词时间。
+4. 按词时间编排镜头、角色、字幕和音效。若改动语速或文稿，刷新时钟并同步受影响的画面。
+5. 混音，检查数学、声音、画面和最终 MP4。
 
-| 镜头主体 | 用 | 原因 |
+稿件正文和导演说明分开保存。写作入口及导出规则见 [文稿文件契约](../writing/references/files.md)，信息密度、语速与留白见 [旁白规范](NARRATION.md#信息密度语速与留白)。
+
+### 剧情动画
+
+1. 从目标、阻碍、尝试和结果建立因果分镜，并明确数学规则如何影响行动。
+2. 先做粗动画验证节奏，再锁定镜头时钟。
+3. 按镜头时钟完成动作、非人声音效和无人声音乐。
+4. 在 `voice-timings.json` 写入 `lines: []` 和包含片尾的 `duration`，再混音并检查成片。
+
+默认关闭 Omega 讲解层，不生成配音、角色对白、哼声或配音字幕，也不使用 TTS。只有用户明确要求画外音时才启用剧情变体，并按真实配音时间协调动作窗口。详细创作规则见 [剧情动画](../writing/references/story-animation.md)。
+
+### 风格与角色资产
+
+- 风格由 `style/registry.json` 解析，独立于讲解或剧情模式。作品记录所选风格 ID，构建时由风格注册表准备对应资源。
+- 角色由 `character/registry.json` 和角色模块规则解析。登记角色优先复用，未匹配时再按主题挑选通用原型。作品实际使用的角色配置写入 `assets/characters.json`。
+- Omega 是可选的讲解角色层，是否启用由本片的 `omega` 选择决定。数学人物和通用角色使用角色素材库及其公共驱动。
+
+## 3. 模块职责与镜头工具
+
+### 模块职责
+
+| 能力 | 职责 | 入口 |
 | --- | --- | --- |
-| 公式逐项显现、着色、少量项移动与分组替换 | **HyperFrames + KaTeX + GSAP / SVG** | TeX 负责排版；合成层按语义组组织动作，并与图形、主体共用时间 |
-| 大量连续代数推导、复杂项匹配与精确几何共演 | **Manim**（`MathTex` + `TransformMatchingTex` 等） | 原生数学对象与变换工具较齐全；仍须核对符号身份及等价条件 |
-| 函数图像、坐标系、精确几何构造 | **Manim** | 坐标、切线、面积等由数学定义直接生成 |
-| 2D 图形、计数、拼图、标注、文字 | **HyperFrames**（SVG + GSAP） | 编写最快，可在 Studio 中直接修改，中文排版好 |
-| 曲面、拓扑形变、立体物体 | **Three.js**，放在 HyperFrames 场景里 | 已有作品的几何与材质可复用（[films/](../films/)） |
-| 需要细致光照、写实材质或烘焙物理模拟的独立镜头 | **按需使用 Blender**，导回 HyperFrames 合成 | 机位或遮挡不明确时，可在选定的工具中直接搭白模。Blender 目前没有公共接入器。见[图形与三维制作](../motion/references/graphics-pipeline.md) |
-| 公式排版 | **KaTeX**，构建期或初始化时渲染为 HTML | 与正文同一图层；排版结果可作为动画对象，KaTeX 本身不负责动画 |
-| Ω 角色 | **HyperFrames** 角色层（[character/omega/](../character/omega/README.md)） | 仅在启用时按镜头需要加入 |
-| 几何烘焙、曲面数据、声音合成 | **Python**（numpy） | 离线计算，结果写成静态文件 |
+| 写作与口播 | 稿件编辑、配音内容和时钟准备 | [writing](../writing/SKILL.md)、[旁白规范](NARRATION.md) |
+| 数学 | 数学依据、Manim 场景生成与辅助审核 | [Astra](../math/README.md) |
+| 镜头与动作 | 动作设计、镜头运动、转场和连续性检查 | [motion](../motion/SKILL.md) |
+| 风格与角色 | 视觉风格、数学人物和可复用角色 | [style](../style/README.md)、[character](../character/README.md) |
+| 合成 | 场景、字幕、公式、角色层和音视频轨道 | HyperFrames |
+| 声音 | 配音、音效、音乐与混音 | [sound](../sound/README.md) |
+| 封面与发布 | 独立封面和正式分发 | [cover](../cover/SKILL.md)、[publish](../publish/SKILL.md) |
 
-规则：
+### 镜头引擎选择
 
-- **一部片不因单个镜头整体换用重型工具链。** 沿用现有 HyperFrames 合成与已安装能力，逐镜选择主体引擎。外部模型或离线渲染若确有必要，封装为边界清楚的局部资产或短片段，回到现有总时间轴合成。
-- **合成只在 HyperFrames 里做。** Manim 片段导出为 1920×1080、30 fps 的 MP4，以 `<video>` 放进场景，再叠上标注、转场与已启用的角色层。
-- **Manim 片段必须用暖白主题**（[manim_theme.py](../style/adapters/manim_theme.py)）。底色与 HyperFrames 场景一致（`#F4F2EC`），否则切换处能看出接缝。
-- **公式只用 TeX。** HyperFrames 里用 KaTeX，Manim 里用 `MathTex`。不用 Unicode 字符拼写公式（`x²`、`−`、`₁`）。
-- **Ω 是否出镜按本片 `omega` 选择执行。** 新讲解片默认 `off`，明确选择 `--omega on` 可开启。启用时用 `compositions/guide.html` + `ShuyuStage`（[character/omega/stage.js](../character/omega/stage.js)）按口播锚点安排位置和动作，站在画面留白处，不遮挡图形、公式和字幕。片头 Logo 不算讲解员出镜。
-- `manim: auto` 时，能直接表达的 2D 镜头优先用 HyperFrames；连续推导、函数图像、精确几何按上表考虑 Manim。`selected` 按指定片段执行，`off` 使用其他适合的引擎；不能用自动判断覆盖用户选择。Manim 每改一次都要重新渲染，HyperFrames 可以实时预览、逐帧拖动。
-- 渲染环境离线。GSAP、KaTeX、字体都放在作品的 `assets/` 下，不引用 CDN。
+按镜头主体逐镜选择。单个镜头的工具需求不改变整片的合成入口。
 
-公式镜头先区分“增加模型项、加约束、等价整理、简化模型”，再选显现、移动或归并动作。详细做法见 [动画与公式一起讲解](../motion/references/formula-explanation.md)。当前 TeX 适配器只负责排版，尚无公共公式语义匹配或图式联动引擎；这些动作先在作品里实现与验证。
+| 镜头内容 | 工具 | 适用理由 |
+| --- | --- | --- |
+| 2D 图形、计数、拼图、标注、文字和公式编排 | HyperFrames、SVG、GSAP、KaTeX | 与整片时间轴和其他图层直接同步，中文排版方便 |
+| 连续代数推导、函数图像、坐标系和精确几何构造 | Manim | 数学对象、坐标和几何变换可直接生成 |
+| 曲面、拓扑形变和立体物体 | Three.js，嵌入 HyperFrames 场景 | 可作为局部场景复用并统一合成 |
+| 需要写实光照、材质或物理烘焙的局部镜头 | 按需使用 Blender，再导入 HyperFrames | 只在内容确实需要时增加独立镜头资产 |
+| 几何数据、曲面采样和离线声音计算 | Python | 生成静态数据或音频资源 |
 
-### 什么时候走 Astra
+- HyperFrames 负责最终合成。其他引擎输出局部素材或短片段，再回到整片时间轴。
+- `manim: auto` 时，能清楚表达的 2D 镜头优先考虑 HyperFrames，连续推导、函数图像和精确几何再考虑 Manim。`selected` 和 `off` 遵从本片选择，不被自动判断覆盖。
+- Manim 素材按最终画布与帧率导出，使用与 HyperFrames 场景一致的暖白主题，见 [Manim 主题](../style/adapters/manim_theme.py) 和 [制作选项](PRODUCTION-OPTIONS.md)。
+- 公式使用 TeX。HyperFrames 使用 KaTeX，Manim 使用 `MathTex`。渲染环境离线，GSAP、KaTeX 和字体随作品资产构建，不引用 CDN。
+- 公式变形要先明确数学意义，再设计显现、移动或归并动作。做法见 [动画与公式一起讲解](../motion/references/formula-explanation.md)。
 
-Astra（`shuyu math`）是“模型写数学依据和 Manim 场景、再由模型审核”的流水线。引擎和 Astra 分开决定：
+### 数学依据与 Astra
+
+是否使用 Manim 与是否调用 Astra 分开决定。
 
 | 情况 | 做法 |
 | --- | --- |
-| 本片选择使用 Manim 的片段（连续推导、函数图像、精确几何构造等） | 可用 `shuyu math run --project <作品> --clock <anchors.resolved.json>` 生成，也可直接编写 Manim 场景；审核通过后以 `<video>` 放进合成。使用 Manim 不等于必须调用 Astra |
-| 镜头用 HyperFrames，但数学不是一眼可查（新定义、证明步骤、计数、对应关系） | 画面在 HyperFrames 里做；数学写进作品的 `mathematics.md`（对象、命题、推导、画面对应、不说的内容）。需要第二意见时，可用 `shuyu math prepare` 只生成数学依据，不采用它的场景 |
-| 镜头只是计数、标注、已讲过的结论复现 | 直接在 HyperFrames 里做，不需要单独的数学依据 |
+| 本片使用 Manim 镜头 | 可直接编写 Manim，也可用 `shuyu math run` 生成场景。使用 Manim 不代表必须调用 Astra |
+| 画面用 HyperFrames，数学含有新定义、证明步骤、计数或对应关系 | 在作品 `mathematics.md` 记录对象、命题、推导及画面对应。需要第二意见时可用 `shuyu math prepare` 生成数学依据 |
+| 画面只做计数、标注或重现已核对结论 | 通常直接在作品中实现，不必单独生成数学依据 |
 
-模型审核不是证明。无论走哪条路，交付前都要核对数学依据和画面是否一致。一般项、有限窗口与真实拼合的要求见 [数学画面验收](VALIDATION.md#数学画面与一般项)。
+模型审核不能代替数学证明。交付前核对数学依据与画面是否一致，验收要求见 [数学画面与一般项](VALIDATION.md#数学画面与一般项)。
 
-## 数据流
+## 4. 作品数据与构建流
 
-讲解片与明确要求配音的剧情变体：
-
-```
-登记稿件 ──► writing export ──► narration.json ──► sound/voice.py ──► 逐句音频 + 逐词时间 (voice-timings.json)
-                                                        │
-              镜头按词时间排进 index.html ◄──────────────┘
-                     │
-              sound-cues.json（音效挂在画面事件上）
-                     │
-              sound/mix.py ──► final-mix.wav（-16 LUFS，峰值 ≤ -1.5 dBTP）
-                     │
-              hyperframes check / snapshot / render ──► MP4
-```
-
-零人声剧情动画：因果分镜 → 粗动画 → 锁定镜头时钟 → `index.html`、`voice-timings.json`（`lines: []`、`duration`）与 `sound-cues.json` → 同一 `sound/mix.py` → 检查、抽帧和 MP4。`narration.json` 可省略；需要自定义音乐增益时可仅记录 `lines: []` 和 `bedGain`。
-
-## 合成层里的公共模块
-
-| 模块 | 作用 |
-| --- | --- |
-| [motion/](../motion/SKILL.md) | 动作设计、[镜头运动](../motion/references/camera.md)、[场景转场](../motion/references/transitions.md)，以及路径、衔接和时间取样检查 |
-| [character/](../character/README.md) | 数学人物素材库与 Ω、火柴人、墨影分别放在独立子目录中。每个镜头单独指定角色位置、动作和朝向，数学人物优先从 registry 复用 |
-| [style/](../style/README.md) | 颜色、字号、语义角色 |
-
-motion 内按职责分层，镜头与转场不再是与 motion 并列的能力目录：
+### 讲解片与明确要求配音的剧情变体
 
 ```text
-motion/
-  SKILL.md          动作、镜头与转场的统一入口
-  references/       设计规范、API 与检查契约
-  runtime/          camera.js、transitions.js
-  checks/           continuity.js、SVG 分析与浏览器取样
-scripts/validation/ 素材来源与主画面分镜覆盖验证
+稿件与配音设置
+       │
+       ▼
+writing export → narration.json → sound/voice.py
+                                      │
+                                      ▼
+                         逐句音频 + 实际词时间
+                                      │
+                                      ▼
+                    镜头、动作与字幕按时钟编排
+                                      │
+       sound-cues.json + 配音 + 音乐 → sound/mix.py
+                                      │
+                                      ▼
+                 HyperFrames 检查、抽帧与渲染 → MP4
 ```
 
-构建时，`scripts/prepare-film.py` 将运行时准备到既有 `assets/lib/camera.js` 和 `assets/lib/transitions.js`。转场包包含唯一的对象衔接检查实现，保留 `ShuyuTransitions.check` 兼容入口；新增使用 `ShuyuMotionChecks.continuity`。作品无需修改原 script 路径。
+### 零人声剧情动画
 
-素材来源、许可记录、文件哈希和分镜覆盖是跨模块制作检查，使用 `shuyu validate assets/timeline`，输入契约见 [公共验证](VALIDATION.md)。
-
-## 每部片的文件
-
+```text
+因果分镜 → 粗动画 → 锁定镜头时钟
+                         │
+                         ├── index.html 与场景动画
+                         ├── voice-timings.json（lines: []、duration）
+                         └── sound-cues.json 与音乐
+                                  │
+                                  ▼
+                         sound/mix.py → 检查与渲染
 ```
+
+零人声模式可省略 `narration.json`。需要自定义音乐增益时，可在声音配置中记录 `lines: []` 和 `bedGain`。声音响度等具体处理约定见 [声音模块](../sound/README.md)。
+
+### 作品源文件
+
+以下为常见布局，具体作品可按模式和能力选择所需文件。文件格式与导出契约分别由对应模块文档维护。
+
+```text
 films/<作品>/
-  BRIEF.md           模式、Omega/Manim/配音/字幕选择及逐片段安排
-  SCRIPT.md          口播稿（人读）
-  DIRECTION.md       讲解画面任务，或剧情动画的因果分镜、动作与声音事件
-  COVER.md           封面主体、钩子、来源与看图记录
-  cover.json         封面本地图像与中文排版，素材在 assets/cover/
-  .writing.json      启用 writing 后的编辑入口与导出摘要
-  narration.json     有配音时保存口播逐句、配音设置；零人声模式可省略
-  voice-timings.json 语音实际时间，或零人声模式的镜头总长与 lines: []
-  sound-cues.json    音效：时间、种类、增益、对应的画面事件
-  index.html         根合成：场景、配音轨、音效轨
-  compositions/      每个场景一个文件
-  assets/            vendor（GSAP、KaTeX）、fonts、audio、clips（Manim 片段）
-  REVIEW.md          检查记录
+  BRIEF.md             本片选择、范围和镜头安排
+  SCRIPT.md            人读稿件，或兼容旧作品的展示稿
+  SCRIPT.writing.md    启用 writing 时的正文编辑源
+  DIRECTION.md         解释任务，或剧情因果分镜与动作
+  mathematics.md       需要记录数学依据时使用
+  narration.json       有配音时保存口播与配音设置
+  voice-timings.json   实际语音时间，或无配音时的镜头时钟
+  sound-cues.json      与画面事件对应的声音提示
+  index.html           根合成
+  compositions/        场景文件
+  assets/              vendor、字体、音频、片段及按需角色配置
+  COVER.md / cover.json 封面设计和本地素材设置
+  REVIEW.md            验收证据与保留的问题
+  retro.json           使用参考经验并记录试作时按需创建
 ```
 
-旧项目若使用 `SCRIPT.writing.md`，它是正文编辑源，`SCRIPT.md` 可以继续作为旧构建生成的展示稿。已登记作品在公共准备、配音与混音检查中核对文稿同步；改稿后先导出，再刷新真实时钟。状态摘要不表示数学或试听已通过。
+### 构建与交付
 
-`shuyu render` 对 `films/` 作品预检封面，成片测量通过后生成 `renders/<视频名>-cover.jpg` 和 `delivery.json`。品牌片头与技术示例不强制封面。`shuyu deliver <项目>` 为已有 MP4 补图、测量并绑定双文件，不重新渲染；`--check` 检查输入和交付哈希。文件契约见 [封面配置](../cover/references/files.md)。
-
-## 交付前检查
-
-先按 [安装说明](SETUP.md) 确认环境，再按 [交付核对](VALIDATION.md#交付核对) 验证数学、正文角色、声音和最终 MP4。该表是验收要求的维护入口；`REVIEW.md` 记录本片证据和保留的警告。
+- `shuyu prepare <作品>` 从作品源码和公共模块准备 `output/<作品>/project/`，检查与渲染报告归入该作品的输出目录。
+- 同一作品的 `prepare/check/snapshot/preview/render` 会同步构建包，必须串行执行。不同作品可并行。声音源码中的同名文件会覆盖构建包内旧音频，完成配音版本时按 [音频定稿约定](../sound/README.md#避免旧配音覆盖新稿) 管理。
+- 视频和独立 JPG 封面共同构成正式交付。封面制作与文件契约见 [封面模块](../cover/SKILL.md)，交付核对见 [验证约定](VALIDATION.md#交付核对)。
+- 正式发布属于交付后的独立阶段，由 [发布模块](../publish/SKILL.md) 读取已验收作品和发布配置处理。`render` 与 `deliver --check` 保持离线。
