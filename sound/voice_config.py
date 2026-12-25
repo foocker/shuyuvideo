@@ -49,6 +49,26 @@ def effective_speech_text(line, config):
     return re.sub(pattern, lambda match: rules[match.group()], spoken)
 
 
+def effective_instruction(line, config):
+    """Optional natural-language direction; only Qwen roles send it to the provider.
+
+    Qwen counts each CJK ideograph as two characters against a 100-character limit.
+    """
+    value = line.get('instruction', config.get('instruction', ''))
+    if not isinstance(value, str):
+        raise ValueError('instruction: expected a string')
+    value = value.strip()
+    if not value:
+        return ''
+    if any(ch in value for ch in '\r\n'):
+        raise ValueError('instruction: expected one line of text')
+    cjk = sum(2 if ('\u3400' <= ch <= '\u9fff' or '\uf900' <= ch <= '\ufaff'
+                    or '\U00020000' <= ch <= '\U0003ffff') else 1 for ch in value)
+    if cjk > 100:
+        raise ValueError('instruction: at most 100 characters, counting each Chinese character as 2')
+    return value
+
+
 def restore_word_texts(words, spoken, original):
     """Keep actual timestamps but expose manuscript characters to captions/anchors."""
     if spoken == original:
@@ -81,6 +101,9 @@ def voice_fingerprint(line, config, profile=None):
     spoken = effective_speech_text(line, config)
     if spoken != line['text']:
         key.append({'spokenText': spoken})
+    instruction = effective_instruction(line, config)
+    if instruction:
+        key.append({'instruction': instruction})
     if profile and profile['provider'] != 'edge':
         # API sound identity is independent of the unused manuscript Edge voice.
         key[1] = profile['voice']

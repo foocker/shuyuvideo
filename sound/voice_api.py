@@ -1,9 +1,10 @@
-"""Doubao SSE / MiniMax HTTP adapters using provider-native word timestamps."""
+"""Doubao SSE / MiniMax HTTP / Qwen-Audio SSE adapters using provider-native word timestamps."""
 import base64
 import binascii
 from http.client import HTTPException
 import json
 import math
+import re
 import uuid
 import wave
 from urllib.error import HTTPError, URLError
@@ -43,7 +44,7 @@ def rate_percent(rate):
     return value
 
 
-def request_spec(text, rate, profile, env):
+def request_spec(text, rate, profile, env, instruction=''):
     headers = {'Content-Type': 'application/json', **credentials(profile, env)}
     percent = rate_percent(rate)
     if profile['provider'] == 'doubao':
@@ -62,6 +63,15 @@ def request_spec(text, rate, profile, env):
                 'audio_setting': {'sample_rate': profile['sample_rate'], 'format': 'pcm', 'channel': 1},
                 'subtitle_enable': True, 'subtitle_type': 'word', 'output_format': 'hex',
                 'language_boost': 'Chinese'}
+    elif profile['provider'] == 'qwen':
+        # Word timestamps are only returned by the streaming (SSE) mode.
+        headers.update({'Accept': 'text/event-stream', 'X-DashScope-SSE': 'enable'})
+        params = {'text': text, 'voice': profile['voice'], 'format': 'pcm',
+                  'sample_rate': profile['sample_rate'], 'rate': 1 + percent / 100,
+                  'word_timestamp_enabled': True}
+        if instruction:
+            params['instruction'] = instruction
+        body = {'model': profile['model'], 'input': params}
     else:
         raise ValueError('Unsupported API provider')
     return Request(profile['endpoint'], data=json.dumps(body, ensure_ascii=False).encode('utf-8'),
@@ -98,6 +108,39 @@ def parse_doubao(lines):
             complete = True
     if not complete:
         raise VoiceAPIError('Doubao stream ended without terminal success; no take was published')
+    return bytes(audio), words
+
+
+def safe_code(value):
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    return value if isinstance(value, str) and re.fullmatch(r'[A-Za-z0-9_.-]{1,64}', value) else 'unknown'
+
+
+def parse_qwen(lines):
+    """Qwen-Audio SSE: audio chunks plus cumulative per-sentence character timings in ms."""
+    audio, sentences, complete = bytearray(), {}, False
+    for event in sse_events(lines):
+        code = event.get('code')
+        if code not in (None, 0, 20000000):
+            raise VoiceAPIError(f'Qwen synthesis failed (code {safe_code(code)}); check provider console')
+        output = event.get('output') or {}
+        chunk = (output.get('audio') or {}).get('data')
+        if chunk:
+            audio.extend(base64.b64decode(chunk, validate=True))
+        sentence = output.get('sentence')
+        if isinstance(sentence, dict) and isinstance(sentence.get('words'), list):
+            index = sentence.get('index')
+            sentences[index if isinstance(index, int) else len(sentences)] = sentence['words']
+        if output.get('finish_reason') == 'stop':
+            complete = True
+    if not complete:
+        raise VoiceAPIError('Qwen stream ended without terminal success; no take was published')
+    words = []
+    for index in sorted(sentences):
+        for word in sentences[index]:
+            words.append({'text': word['text'], 'start': word['begin_time'] / 1000,
+                          'end': word['end_time'] / 1000})
     return bytes(audio), words
 
 
@@ -149,12 +192,14 @@ def validate_words(words, spoken, duration):
     return checked
 
 
-def synthesize_api(text, rate, profile, env, dest):
+def synthesize_api(text, rate, profile, env, dest, instruction=''):
     try:
-        request = request_spec(text, rate, profile, env)
+        request = request_spec(text, rate, profile, env, instruction)
         with open_request(request) as response:
             if profile['provider'] == 'doubao':
                 audio, words = parse_doubao(response)
+            elif profile['provider'] == 'qwen':
+                audio, words = parse_qwen(response)
             else:
                 audio, words = parse_minimax(json.load(response), download_subtitles)
         if not audio or len(audio) % 2:

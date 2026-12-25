@@ -93,7 +93,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', choices=['setup', 'start', 'learn', 'character', 'list', 'layout', 'doctor', 'test', 'math', 'writing', 'listen', 'cover', 'deliver', 'publish', 'validate',
                                          'prepare', 'draft', 'render', 'check', 'snapshot', 'preview', 'status',
-                                         'timeline', 'remix', 'exec'])
+                                         'timeline', 'remix', 'revoice', 'exec'])
     parser.add_argument('args', nargs=argparse.REMAINDER)
     opts = parser.parse_args(argv)
     args = opts.args
@@ -136,6 +136,10 @@ def main(argv=None):
         sys.path[:0] = [str(ROOT / 'sound'), str(ROOT / 'cover')]
         from remix import main as remix_main
         return remix_main(args)
+    if opts.command == 'revoice':
+        sys.path[:0] = [str(ROOT / 'sound'), str(ROOT / 'cover')]
+        from revoice import main as revoice_main
+        return revoice_main(args)
     if opts.command in ('list', 'layout'):
         report = layout_report() if opts.command == 'layout' else [
             {'id': key, **value, 'output': str(output_dir(key).relative_to(ROOT))}

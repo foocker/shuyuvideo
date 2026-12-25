@@ -13,7 +13,7 @@ import tempfile
 from pathlib import Path
 
 import edge_tts
-from voice_config import effective_rate, effective_speech_text, restore_word_texts, voice_fingerprint
+from voice_config import effective_instruction, effective_rate, effective_speech_text, restore_word_texts, voice_fingerprint
 from voice_roles import ROLES, read_env, resolve_role, credentials, credential_ready
 from voice_api import synthesize_api, rate_percent, VoiceAPIError
 from phrasing import selected_take
@@ -64,13 +64,19 @@ async def synthesize(line, config, folder, profile=None, env=None):
     dest.parent.mkdir(parents=True, exist_ok=True)
     rate = effective_rate(line, config)
     spoken = effective_speech_text(line, config)
+    instruction = effective_instruction(line, config)
     api = profile and profile['provider'] != 'edge'
+    if instruction and (not api or profile['provider'] != 'qwen'):
+        raise ValueError(f"{line['id']}: instruction requires a Qwen voice role")
     # A lost API reply may already be billed, so API requests are not retried.
     for attempt in range(1 if api else 3):
         try:
             with tempfile.TemporaryDirectory(prefix='.voice-', dir=dest.parent) as tmp:
                 staged = Path(tmp) / dest.name
-                if api:
+                if api and instruction:
+                    words = await asyncio.to_thread(synthesize_api, spoken, rate, profile, env, staged,
+                                                    instruction=instruction)
+                elif api:
                     words = await asyncio.to_thread(synthesize_api, spoken, rate, profile, env, staged)
                 else:
                     words = []
@@ -93,6 +99,8 @@ async def synthesize(line, config, folder, profile=None, env=None):
                           'audioSha256': hashlib.sha256(staged.read_bytes()).hexdigest()}
                 if api:
                     record['voiceProfile'] = profile
+                if instruction:
+                    record['instruction'] = instruction
                 if spoken != line['text']:
                     record['spokenText'] = spoken
                 meta = staged.with_suffix('.json')
@@ -124,6 +132,8 @@ async def main(film, only, role=None, dry_run=False, sample=False):
             raise ValueError('Line IDs must use letters, digits, underscores or hyphens')
         rate = effective_rate(line, config)
         effective_speech_text(line, config)
+        if effective_instruction(line, config) and (not api or profile['provider'] != 'qwen'):
+            raise ValueError(f"{line['id']}: instruction requires a Qwen voice role")
         if api:
             rate_percent(rate)
         for bad in ('$', '\\', '/', '?', '�'):

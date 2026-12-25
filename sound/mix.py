@@ -179,7 +179,9 @@ def build_mix(film, out, report, *, music=None, music_gain=None, voice_override=
         if not all(math.isfinite(v) for v in before.values()):
             report.update({'measured': before, 'validation': validate_loudness(before)})
             raise ValueError('Mix is silent or its loudness cannot be measured')
-        gain_db = min(TARGET_LUFS - before['integratedLufs'], CEILING_DBTP - 0.3 - before['truePeakDbtp'])
+        # AAC encoding in the render and the intro join raises true peaks by up
+        # to ~0.6 dB; keep that much extra headroom below the acceptance ceiling.
+        gain_db = min(TARGET_LUFS - before['integratedLufs'], CEILING_DBTP - 0.7 - before['truePeakDbtp'])
         gain = 10 ** (gain_db / 20)
         sf.write(staged / 'narration.wav', voice * gain, SR, subtype='PCM_16')
         sf.write(staged / 'sound-effects.wav', (effects + bed) * gain, SR, subtype='PCM_16')

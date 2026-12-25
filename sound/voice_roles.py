@@ -12,9 +12,19 @@ ROLES = {
     'doubao-young': ('豆包 · 阳光青年 2.0', 'doubao', 'zh_male_yangguangqingnian_uranus_bigtts'),
     'minimax-gentle': ('MiniMax · 温润青年', 'minimax', 'Chinese (Mandarin)_Gentle_Youth'),
     'minimax-elite': ('MiniMax · 精英青年', 'minimax', 'male-qn-jingying'),
+    'qwen-xunan': ('Qwen · 许南川（磁性讲述）', 'qwen', 'xunanchuan_v3.1'),
+    'qwen-lingxin': ('Qwen · 龙安灵心（温柔陪伴）', 'qwen', 'longanlingxin_v3.1'),
+    'qwen-huan': ('Qwen · 龙安欢（活泼）', 'qwen', 'longanhuan_v3.1'),
+    'qwen-fengyue': ('Qwen · 龙安风悦（播报）', 'qwen', 'longanfengyue_v3.1'),
     'doubao-custom': ('豆包 · 自定义／克隆音色', 'doubao', None),
     'minimax-custom': ('MiniMax · 自定义／克隆音色', 'minimax', None),
+    'qwen-custom': ('Qwen · 自定义／复刻音色', 'qwen', None),
 }
+
+QWEN_MODEL = 'qwen-audio-3.1-tts-plus'
+QWEN_PATH = '/api/v1/services/audio/tts/SpeechSynthesizer'
+WORKSPACE_ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}')
+QWEN_REGION = re.compile(r'[a-z]{2}-[a-z]+(?:-\d+)?')
 
 
 def read_env(path=ENV_FILE, environ=None):
@@ -71,8 +81,21 @@ def resolve_role(config, role=None, env=None):
                 raise ValueError('DOUBAO_MODEL is only used with an ICL 2.0 clone resource')
             profile['model'] = env['DOUBAO_MODEL']
     else:
-        profile.update(model=env.get('MINIMAX_MODEL') or 'speech-2.8-hd', sample_rate=44100,
-                       endpoint=env.get('MINIMAX_TTS_URL') or 'https://api.minimax.cn/v1/t2a_v2')
+        if provider == 'qwen':
+            region = env.get('QWEN_REGION') or 'cn-beijing'
+            if not QWEN_REGION.fullmatch(region):
+                raise ValueError('qwen: QWEN_REGION must look like cn-beijing or ap-southeast-1')
+            endpoint = env.get('QWEN_TTS_URL')
+            if not endpoint:
+                workspace = env.get('QWEN_WORKSPACE_ID') or ''
+                if not WORKSPACE_ID.fullmatch(workspace):
+                    raise ValueError('qwen: fill QWEN_WORKSPACE_ID in tools/shuyuvideo/.env')
+                endpoint = f'https://{workspace}.{region}.maas.aliyuncs.com{QWEN_PATH}'
+            profile.update(model=env.get('QWEN_MODEL') or QWEN_MODEL, sample_rate=24000,
+                           endpoint=endpoint)
+        else:
+            profile.update(model=env.get('MINIMAX_MODEL') or 'speech-2.8-hd', sample_rate=44100,
+                           endpoint=env.get('MINIMAX_TTS_URL') or 'https://api.minimax.cn/v1/t2a_v2')
     endpoint = urlsplit(profile['endpoint'])
     if (endpoint.scheme != 'https' or not endpoint.netloc or endpoint.username
             or endpoint.password or endpoint.query or endpoint.fragment):
@@ -86,11 +109,15 @@ def credentials(profile, env):
         return {}
     if provider == 'minimax' and env.get('MINIMAX_API_KEY'):
         return {'Authorization': 'Bearer ' + env['MINIMAX_API_KEY']}
+    if provider == 'qwen' and env.get('DASHSCOPE_API_KEY'):
+        return {'Authorization': 'Bearer ' + env['DASHSCOPE_API_KEY']}
     if provider == 'doubao':
         if env.get('DOUBAO_API_KEY'):
             return {'X-Api-Key': env['DOUBAO_API_KEY']}
         if env.get('DOUBAO_APP_ID') and env.get('DOUBAO_ACCESS_TOKEN'):
             return {'X-Api-App-Id': env['DOUBAO_APP_ID'], 'X-Api-Access-Key': env['DOUBAO_ACCESS_TOKEN']}
+    if provider == 'qwen':
+        raise ValueError('qwen: fill DASHSCOPE_API_KEY in tools/shuyuvideo/.env (never in the manuscript)')
     raise ValueError(f'{provider}: fill API credentials in tools/shuyuvideo/.env (never in the manuscript)')
 
 

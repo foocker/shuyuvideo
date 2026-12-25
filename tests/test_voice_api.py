@@ -20,7 +20,8 @@ from voice_roles import read_env, resolve_role, credentials
 from audio_state import validate_voice
 
 SECRET = 'test-secret-never-persist'
-ENV = {'DOUBAO_API_KEY': SECRET, 'MINIMAX_API_KEY': SECRET}
+ENV = {'DOUBAO_API_KEY': SECRET, 'MINIMAX_API_KEY': SECRET, 'DASHSCOPE_API_KEY': SECRET,
+       'QWEN_WORKSPACE_ID': 'ws-abc123'}
 
 
 def sse(*events):
@@ -58,6 +59,34 @@ class RoleTests(unittest.TestCase):
             self.assertNotEqual(original, voice_fingerprint(line, config, {**profile, field: value}))
         with self.assertRaisesRegex(ValueError, 'MINIMAX_VOICE_ID'):
             resolve_role(config, 'minimax-custom', {})
+
+    def test_qwen_roles_build_bailian_endpoint_and_use_bearer_key(self):
+        profile = resolve_role({}, 'qwen-xunan', ENV)
+        self.assertEqual(profile['provider'], 'qwen')
+        self.assertEqual(profile['voice'], 'xunanchuan_v3.1')
+        self.assertEqual(profile['model'], 'qwen-audio-3.1-tts-plus')
+        self.assertEqual(profile['sample_rate'], 24000)
+        self.assertEqual(profile['endpoint'],
+                         'https://ws-abc123.cn-beijing.maas.aliyuncs.com/api/v1/services/audio/tts/SpeechSynthesizer')
+        self.assertEqual(credentials(profile, ENV), {'Authorization': 'Bearer ' + SECRET})
+        self.assertNotIn(SECRET, json.dumps(profile))
+        custom = resolve_role({}, 'qwen-custom', {**ENV, 'QWEN_VOICE_ID': 'my-clone',
+                                                   'QWEN_MODEL': 'qwen-audio-3.1-tts-flash'})
+        self.assertEqual(custom['voice'], 'my-clone')
+        self.assertEqual(custom['model'], 'qwen-audio-3.1-tts-flash')
+        singapore = resolve_role({}, 'qwen-huan', {**ENV, 'QWEN_REGION': 'ap-southeast-1'})
+        self.assertTrue(singapore['endpoint'].startswith('https://ws-abc123.ap-southeast-1.maas.aliyuncs.com/'))
+        explicit = resolve_role({}, 'qwen-fengyue', {'DASHSCOPE_API_KEY': SECRET,
+                                                      'QWEN_TTS_URL': 'https://proxy.example.com/tts'})
+        self.assertEqual(explicit['endpoint'], 'https://proxy.example.com/tts')
+        with self.assertRaisesRegex(ValueError, 'QWEN_WORKSPACE_ID'):
+            resolve_role({}, 'qwen-huan', {'DASHSCOPE_API_KEY': SECRET})
+        with self.assertRaisesRegex(ValueError, 'QWEN_REGION'):
+            resolve_role({}, 'qwen-huan', {**ENV, 'QWEN_REGION': 'evil/path'})
+        with self.assertRaisesRegex(ValueError, 'QWEN_VOICE_ID'):
+            resolve_role({}, 'qwen-custom', ENV)
+        with self.assertRaisesRegex(ValueError, 'DASHSCOPE_API_KEY'):
+            credentials(profile, {})
 
     def test_doubao_auth_and_resource(self):
         profile = resolve_role({}, 'doubao-magnetic', ENV)
@@ -110,6 +139,87 @@ class ProtocolTests(unittest.TestCase):
         with self.assertRaises(api.VoiceAPIError) as caught:
             api.parse_doubao(sse({'code': 45000000, 'message': SECRET}))
         self.assertNotIn(SECRET, str(caught.exception))
+
+    def test_qwen_request_uses_sse_word_timestamps_and_instruction(self):
+        profile = resolve_role({}, 'qwen-xunan', ENV)
+        req = api.request_spec('五重旋转。', '+10%', profile, ENV, instruction='用平稳清晰的讲解语气。')
+        data = json.loads(req.data)
+        self.assertEqual(data['model'], 'qwen-audio-3.1-tts-plus')
+        params = data['input']
+        self.assertEqual(params['text'], '五重旋转。')
+        self.assertEqual(params['voice'], 'xunanchuan_v3.1')
+        self.assertEqual(params['format'], 'pcm')
+        self.assertEqual(params['sample_rate'], 24000)
+        self.assertEqual(params['rate'], 1.1)
+        self.assertTrue(params['word_timestamp_enabled'])
+        self.assertEqual(params['instruction'], '用平稳清晰的讲解语气。')
+        self.assertEqual(req.get_header('X-dashscope-sse'), 'enable')
+        self.assertEqual(req.get_header('Authorization'), 'Bearer ' + SECRET)
+        self.assertNotIn(SECRET, req.data.decode())
+        plain = json.loads(api.request_spec('旋转。', '+0%', profile, ENV).data)
+        self.assertNotIn('instruction', plain['input'])
+
+    def test_qwen_cumulative_sentence_words_replace_and_convert_ms(self):
+        pcm = b'\0\0' * 24000
+        words = [{'text': '旋', 'begin_index': 0, 'end_index': 1, 'begin_time': 80, 'end_time': 240},
+                 {'text': '转', 'begin_index': 1, 'end_index': 2, 'begin_time': 240, 'end_time': 400},
+                 {'text': '。', 'begin_index': 2, 'end_index': 3, 'begin_time': 400, 'end_time': 480}]
+        events = sse(
+            {'output': {'type': 'sentence-begin', 'sentence': {'index': 0, 'words': []}}},
+            {'output': {'type': 'sentence-synthesis', 'audio': {'data': base64.b64encode(pcm).decode()},
+                        'sentence': {'index': 0, 'words': words[:1]}}},
+            {'output': {'type': 'sentence-end', 'sentence': {'index': 0, 'words': words}}},
+            {'output': {'audio': {'data': base64.b64encode(pcm).decode()}, 'finish_reason': 'stop'}})
+        audio, parsed = api.parse_qwen(events)
+        self.assertEqual(audio, pcm * 2)
+        self.assertEqual([(w['text'], w['start'], w['end']) for w in parsed],
+                         [('旋', .08, .24), ('转', .24, .4), ('。', .4, .48)])
+        checked = api.validate_words(parsed, '旋转。', 1)
+        self.assertEqual([w['text'] for w in checked], ['旋', '转', '。'])
+
+    def test_qwen_requires_terminal_success_and_hides_error_details(self):
+        with self.assertRaisesRegex(api.VoiceAPIError, 'terminal success'):
+            api.parse_qwen(sse({'output': {'audio': {'data': None}}}))
+        with self.assertRaises(api.VoiceAPIError) as caught:
+            api.parse_qwen(sse({'code': 'InvalidParameter', 'message': SECRET}))
+        self.assertNotIn(SECRET, str(caught.exception))
+        with self.assertRaises(api.VoiceAPIError) as caught:
+            api.parse_qwen(sse({'code': 'bad code ' + SECRET}))
+        self.assertIn('unknown', str(caught.exception))
+        self.assertNotIn(SECRET, str(caught.exception))
+
+    def test_qwen_wav_adapter_with_mock_sse_and_malformed_reply(self):
+        profile = resolve_role({}, 'qwen-xunan', ENV)
+        words = [{'text': '旋', 'begin_time': 100, 'end_time': 400},
+                 {'text': '转', 'begin_time': 400, 'end_time': 800},
+                 {'text': '。', 'begin_time': 800, 'end_time': 900}]
+        pcm = b'\0\0' * 24000
+
+        def stream():
+            return sse({'output': {'type': 'sentence-end', 'audio': {'data': base64.b64encode(pcm).decode()},
+                                   'sentence': {'index': 0, 'words': words}}},
+                       {'output': {'finish_reason': 'stop'}})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / 'take.wav'
+            with patch.object(api, 'open_request', return_value=stream()) as opener:
+                got = api.synthesize_api('旋转。', '+10%', profile, ENV, dest, instruction='沉稳讲解')
+            request = opener.call_args.args[0]
+            self.assertEqual(json.loads(request.data)['input']['instruction'], '沉稳讲解')
+            with wave.open(str(dest)) as audio:
+                self.assertEqual((audio.getnframes(), audio.getframerate(), audio.getsampwidth()),
+                                 (24000, 24000, 2))
+            self.assertEqual([(w['text'], w['start'], w['end']) for w in got],
+                             [('旋', .1, .4), ('转', .4, .8), ('。', .8, .9)])
+            accepted = dest.read_bytes()
+            for response in (io.BytesIO(b'not-json'), io.BytesIO(b'{}'),
+                             sse({'output': {'finish_reason': 'stop'}}),
+                             sse({'output': {'audio': {'data': base64.b64encode(pcm).decode()},
+                                             'finish_reason': 'stop'}})):
+                with patch.object(api, 'open_request', return_value=response), \
+                        self.assertRaises(api.VoiceAPIError):
+                    api.synthesize_api('旋转。', '+10%', profile, ENV, dest)
+                self.assertEqual(dest.read_bytes(), accepted)
 
     def test_minimax_native_ms_and_missing_word_subtitles(self):
         payload = {'base_resp': {'status_code': 0}, 'data': {
@@ -201,7 +311,7 @@ class PipelineTests(unittest.TestCase):
         (self.film / 'narration.json').write_text(json.dumps(self.config), encoding='utf-8')
 
     @staticmethod
-    def generate(text, rate, profile, env, dest):
+    def generate(text, rate, profile, env, dest, instruction=''):
         with wave.open(str(dest), 'wb') as fp:
             fp.setnchannels(1)
             fp.setsampwidth(2)
@@ -231,6 +341,37 @@ class PipelineTests(unittest.TestCase):
         changed = {**result, 'voiceProfile': {**result['voiceProfile'], 'voice': 'different'}}
         with self.assertRaisesRegex(ValueError, 'role changed'):
             validate_voice(self.film, changed)
+
+    def test_qwen_instruction_is_per_line_cached_and_rejected_for_other_roles(self):
+        settings = {**ENV, 'SHUYU_VOICE_ROLE': 'qwen-xunan'}
+        config = {'voice': 'zh-CN-YunxiNeural', 'lines': [
+            {'id': 'a', 'text': '前', 'instruction': '沉稳讲解'},
+            {'id': 'b', 'text': '后'}]}
+        (self.film / 'narration.json').write_text(json.dumps(config, ensure_ascii=False), encoding='utf-8')
+        clock = self.film / 'voice-timings.json'
+        with patch.object(voice, 'read_env', return_value=settings), \
+                patch.object(voice, 'synthesize_api', side_effect=self.generate) as generate, \
+                redirect_stdout(io.StringIO()):
+            asyncio.run(voice.main(self.film, set()))
+            self.assertEqual(generate.call_count, 2)
+            self.assertEqual(generate.call_args_list[0].kwargs.get('instruction'), '沉稳讲解')
+            self.assertNotIn('instruction', generate.call_args_list[1].kwargs)
+            result = json.loads(clock.read_text(encoding='utf-8'))
+            validate_voice(self.film, result)
+            take = json.loads((self.film / result['lines'][0]['file']).with_suffix('.json').read_text(encoding='utf-8'))
+            self.assertEqual(take['instruction'], '沉稳讲解')
+            asyncio.run(voice.main(self.film, set()))
+            self.assertEqual(generate.call_count, 2)
+            config['lines'][0]['instruction'] = '轻快一些'
+            (self.film / 'narration.json').write_text(json.dumps(config, ensure_ascii=False), encoding='utf-8')
+            asyncio.run(voice.main(self.film, set()))
+            self.assertEqual(generate.call_count, 3)
+            self.assertEqual(generate.call_args.kwargs.get('instruction'), '轻快一些')
+        with patch.object(voice, 'read_env', return_value={**ENV, 'SHUYU_VOICE_ROLE': 'minimax-gentle'}), \
+                patch.object(voice, 'synthesize_api') as generate:
+            with self.assertRaisesRegex(ValueError, 'Qwen voice role'):
+                asyncio.run(voice.main(self.film, set()))
+            generate.assert_not_called()
 
     def test_failure_and_partial_role_change_preserve_existing_film(self):
         clock = self.film / 'voice-timings.json'

@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'sound'))
 import voice
-from voice_config import effective_speech_text, restore_word_texts, voice_fingerprint
+from voice_config import effective_instruction, effective_speech_text, restore_word_texts, voice_fingerprint
 
 
 class VoiceRateTests(unittest.TestCase):
@@ -157,6 +157,27 @@ class VoicePronunciationTests(unittest.TestCase):
                 effective_speech_text({'text': '五重'}, {'pronunciations': rules})
         with self.assertRaisesRegex(ValueError, 'Cannot align'):
             restore_word_texts([{'text': '未知', 'start': 0, 'end': 1}], '五崇', '五重')
+
+
+class VoiceInstructionTests(unittest.TestCase):
+    def test_instruction_validation_and_fingerprint(self):
+        line = {'text': '旋转。'}
+        self.assertEqual(effective_instruction({}, {}), '')
+        self.assertEqual(effective_instruction({'instruction': '  沉稳讲解  '}, {}), '沉稳讲解')
+        self.assertEqual(effective_instruction({}, {'instruction': '全局'}), '全局')
+        self.assertEqual(effective_instruction({'instruction': '行级'}, {'instruction': '全局'}), '行级')
+        self.assertEqual(effective_instruction({'instruction': ''}, {'instruction': '全局'}), '')
+        self.assertEqual(len(effective_instruction({'instruction': '稳' * 50}, {})), 50)
+        self.assertEqual(effective_instruction({'instruction': 'calm' * 25}, {}), 'calm' * 25)
+        for bad in ('稳' * 51, 123, '第一行\n第二行'):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                effective_instruction({'instruction': bad}, {})
+        config = {'voice': 'test'}
+        base = voice_fingerprint(line, config)
+        self.assertEqual(base, voice_fingerprint({**line, 'instruction': '  '}, config))
+        directed = voice_fingerprint({**line, 'instruction': '沉稳讲解'}, config)
+        self.assertNotEqual(base, directed)
+        self.assertNotEqual(directed, voice_fingerprint({**line, 'instruction': '轻快'}, config))
 
 
 if __name__ == '__main__':
