@@ -30,7 +30,8 @@ def records(key):
     # The submit process holds the writer lock and atomically replaces this file.
     ledger = inside(config()['outputRoot']) / 'distribution/history.json'
     rows = dist.summary(dist.history(ledger), key)
-    fields = ('id', 'platform', 'state', 'schedule', 'reason', 'receipt', 'resolution', 'collection')
+    fields = ('id', 'platform', 'state', 'schedule', 'reason', 'receipt', 'resolution', 'collection',
+              'uid', 'nickname', 'expected_uid')
     return [{k: r[k] for k in fields if k in r} for r in rows[::-1]]
 
 
@@ -109,6 +110,10 @@ def login(name, alias):
         result = subprocess.run(args, cwd=dist.SAU, creationflags=subprocess.CREATE_NEW_CONSOLE)
         if result.returncode:
             raise ValueError('未完成登录，原账号配置已保留')
+        if name == 'bilibili':
+            check = dist.worker('account', dist.account_job(name, alias))
+            if check['state'] != 'ready':
+                raise ValueError(check['reason'])
         save(dist.HERE/'accounts.local.json', {**dist.aliases(), name: alias})
     return alias
 
@@ -127,7 +132,7 @@ def run(req, src, out):
     if op == 'posting-account':
         name = req['platform']
         require_target(name)
-        return dist.worker('account', {'platform': name, 'account': dist.account(name)})
+        return dist.worker('account', dist.account_job(name))
     if op == 'posting-cover':
         with project_lock(out):
             return import_cover(req, src)

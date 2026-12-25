@@ -15,7 +15,7 @@ type Copy = {
   short_title?: string; collection?: string | null; covers: Record<string,string>
 }
 type Form = Record<Site,Copy> & {ai:boolean}
-type Status = { state:string; reason?:string; receipt?:string; schedule?:string; resolution?:string }
+type Status = { state:string; reason?:string; receipt?:string; schedule?:string; resolution?:string; uid?:string; nickname?:string }
 type Post = Status & {platform:Site; id:string; collection?:string|null}
 type CollectionList = {account:string; collections:string[]; updated:string}
 type Info = {
@@ -23,7 +23,7 @@ type Info = {
   defaultCollection:string|null; collectionList:CollectionList|null
 }
 type Review = {
-  review:string; enabled:boolean; jobs:Partial<Record<Site,Copy & {account:string; schedule:string; sha256:string}>>
+  review:string; enabled:boolean; jobs:Partial<Record<Site,Copy & {account:string; expected_uid?:string; schedule:string; sha256:string}>>
   checks:Record<Site,Status>
 }
 type Props = {
@@ -36,6 +36,8 @@ function Result({value}:{value:Status}) {
   return <div className={'post-result '+value.state}>
     <strong>{states[value.state] || value.state}</strong>
     {value.reason && <span>{value.reason}</span>}
+    {value.uid && <span>登录账号　{value.nickname} · UID {value.uid}</span>}
+    {!value.uid && value.receipt==='biliup.uploaded' && <small>旧记录未保存投稿 UID</small>}
     {value.receipt && <span>回执　{value.receipt}</span>}
     {value.resolution && <span>{value.resolution}</span>}
     {['uncertain','sending'].includes(value.state) && <small>请先到创作中心核对，系统不会重复提交。</small>}
@@ -207,7 +209,9 @@ export function Publish({p,film,busy,boardDirty,job,notify,refresh,markDirty}:Pr
             <button disabled={!info.accounts[site]} title="联网核验当前平台登录状态，不投稿" onClick={()=>
               work('正在联网检查'+names[site]+'登录',async()=>{
                 const result=await api<Status>('posting-account',{id,platform:site})
-                setAccount({...account,[site]:result.state==='ready'?'已登录':'登录检查失败，请重新登录'})
+                setAccount({...account,[site]:result.state==='ready'
+                  ? result.uid ? [result.nickname,'UID '+result.uid].join(' · ') : '已登录'
+                  : result.reason || '登录检查失败，请重新登录'})
               })}>检查登录</button>
             <button onClick={()=>{setAlias(info.accounts[site]||'');setLogin(!login)}}>登录 / 切换</button>
           </div>
@@ -293,7 +297,8 @@ export function Publish({p,film,busy,boardDirty,job,notify,refresh,markDirty}:Pr
         {selected.map(n=>{
           const item=review.jobs[n]!
           return <section key={n} className="pub-card">
-            <div className="line wrap"><h3>{names[n]}</h3><span>{item.account}</span><div className="spacer"/>
+            <div className="line wrap"><h3>{names[n]}</h3><span>{item.account}</span>
+              {item.expected_uid && <span>目标 UID {item.expected_uid}</span>}<div className="spacer"/>
               <strong>{stamp(review.checks[n].schedule||item.schedule)}</strong></div>
             <Result value={review.checks[n]}/>
             <div className="pub-images">{Object.entries(item.covers).map(([kind,url])=>

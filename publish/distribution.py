@@ -46,6 +46,19 @@ def account(name):
     return value
 
 
+def account_job(name, alias=None):
+    job = {'platform': name, 'account': alias or account(name)}
+    if name == 'bilibili':
+        path = HERE / 'profiles.local.json'
+        profile = read(path).get(name) if path.is_file() else None
+        homepage = profile.get('homepage') if isinstance(profile, dict) else None
+        match = re.fullmatch(r'https://space\.bilibili\.com/([1-9][0-9]{0,19})/?', str(homepage))
+        if not match:
+            raise ValueError('请先在 publish/profiles.local.json 设置 B 站个人主页以锁定投稿 UID')
+        job['expected_uid'] = match[1]
+    return job
+
+
 def collection_cache():
     return inside(Path(config()['outputRoot']) / 'distribution/tencent-collections.json')
 
@@ -111,6 +124,8 @@ def preview_page(plan, target):
         declaration = ('简介披露 AI 生成' if name == 'bilibili' else '含 AI 生成内容') if job['ai'] else '不添加 AI 标注'
         if name == 'tencent':
             declaration += ' · 合集 ' + (job.get('collection') or '不加入合集')
+        else:
+            note += ' · 目标 UID ' + job['expected_uid']
         cards.append(f'<article><header>{NAMES[name]} <b>{job["schedule"][11:16]}</b></header>'
                      f'<small>{escape(job["account"])} · {escape(note)}</small><figure>{images}</figure>'
                      f'<h2>{escape(job["title"])}</h2><p>{escape(job["description"])}</p>'
@@ -142,7 +157,7 @@ def build_plan(project, delivery, media, names, target, occupied, requested=None
     slots = choose_date(settings, now(), occupied, requested)
     jobs = {}
     for name, spec in settings.items():
-        jobs[name] = dict(platform=name, account=account(name), schedule=slots[name].isoformat(),
+        jobs[name] = dict(**account_job(name), schedule=slots[name].isoformat(),
                           movie=str(media['movie']), sha256=delivery['video']['sha256'],
                           **edition(name, spec, copy, edits.get('ai', True)),
                           covers=artwork(name, media, target / name, spec.get('covers', {})))
@@ -166,6 +181,11 @@ def worker(action, job):
     require_target(job['platform'])
     if not PYTHON.is_file():
         return {'state': 'blocked', 'reason': '缺少 social-auto-upload 虚拟环境'}
+    if job['platform'] == 'bilibili' and action == 'submit':
+        # Older workers ignore expected_uid. Never give one a live submission.
+        status = worker('account', {k: job[k] for k in ('platform', 'account', 'expected_uid')})
+        if status['state'] != 'ready':
+            return status
     try:
         proc = subprocess.run([str(PYTHON), '-X', 'utf8', '-m', 'sau_commands.distribute', action],
                               input=json.dumps(job, ensure_ascii=False), cwd=SAU, capture_output=True,
@@ -173,8 +193,13 @@ def worker(action, job):
         status = next(line[7:] for line in reversed(proc.stdout.splitlines()) if line.startswith('SHUYU: '))
         report = json.loads(status)
         if proc.returncode == 0 and report.get('state') == ('submitted' if action == 'submit' else 'ready'):
+            if job['platform'] == 'bilibili':
+                field = 'expected_uid' if action == 'validate' else 'uid'
+                if not job.get('expected_uid') or report.get(field) != job['expected_uid']:
+                    return {'state': 'uncertain' if action == 'submit' else 'blocked',
+                            'reason': '上传工具未确认目标 UID，请核对账号和上传工具版本'}
             return report
-        if report.get('state') == 'blocked':
+        if report.get('state') == 'blocked' or (action == 'submit' and report.get('state') == 'uncertain'):
             return report
     except OSError:
         return {'state': 'blocked', 'reason': '无法启动上传进程'}
@@ -205,6 +230,8 @@ def attempt(job, project, target, ledger, records):
               **{k: job[k] for k in ('platform', 'account', 'sha256', 'schedule')}}
     if name == 'tencent':
         result['collection'] = job.get('collection')
+    elif name == 'bilibili':
+        result['expected_uid'] = job.get('expected_uid')
     records.append(result)
     cover.write_json(ledger, records)  # Durable reservation before anything can leave the machine.
     try:
@@ -233,7 +260,7 @@ def run(args):
         require_target(args.platform)
         names = [args.platform]
     if action == 'accounts':
-        results = {n: worker('account', {'platform': n, 'account': account(n)}) for n in names}
+        results = {n: worker('account', account_job(n)) for n in names}
         return {'ok': all(r['state'] == 'ready' for r in results.values()), 'accounts': results}
     project = args.project
     directory = inside(Path(config()['outputRoot']) / 'distribution')
@@ -268,11 +295,14 @@ def run(args):
             if live and read(BACKEND).get('enabled') is not True:
                 raise ValueError('分发后端已停用')
             for n in names:
-                prior = next((r for r in reserved if r['sha256'] == delivery['video']['sha256']
-                              and r['platform'] == n and r['account'] == account(n)), None)
+                dest = account_job(n)
+                prior = next((r for r in reversed(reserved) if r['sha256'] == delivery['video']['sha256']
+                              and r['platform'] == n and (r['account'] == dest['account'] or
+                              (n == 'bilibili' and r.get('expected_uid') == dest['expected_uid']))), None)
                 if prior:
                     results[n] = {'state': 'skipped' if prior['state'] == 'submitted' else 'uncertain',
-                                  'prior': prior['id'], 'schedule': prior['schedule']}
+                                  'prior': prior['id'], 'schedule': prior['schedule'],
+                                  **{k: prior[k] for k in ('uid', 'nickname', 'receipt') if k in prior}}
             if not studio:
                 names = [n for n in names if n not in results]
         if names:

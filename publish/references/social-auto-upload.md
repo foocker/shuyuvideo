@@ -21,6 +21,8 @@
 
 全局时间、初始标签和分区在 [后端设置](../backends/social-auto-upload.json)。本机账号别名保存在 Git 忽略的 `publish/accounts.local.json`，格式如 `{"bilibili":"bili_alias","tencent":"wx_alias"}`。这里填实际登录别名，不能写登录凭证。新机需同时部署两个项目及本次修改，包括上传端的 `sau_commands/distribute.py`，用其 Python 3.12 虚拟环境安装依赖、Patchright Chromium 和 Chrome。账号文件沿用 `sau <平台> login --account <别名>`，视频号可加 `--headed`。B 站需交互终端和支持 JSON 回执的 biliup，本机验证版本 1.5.0。
 
+B 站的目标账号取自本机 `publish/profiles.local.json`，例如 `{"bilibili":{"homepage":"https://space.bilibili.com/123456"}}`。填写目标账号的真实 UID。重新扫码不改变目标。分发工具使用 biliup 在线核验身份，通过 Web 投稿并保存 UID、昵称和稿件编号。缺少目标或登录不匹配时阻止投稿。旧记录不能用当前登录身份补填。
+
 每部新片在 `films/<项目>/publish/distribution.json` 写入需要覆盖的字段。示例仅说明格式。
 
 ```json

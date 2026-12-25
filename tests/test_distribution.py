@@ -34,6 +34,9 @@ class DistributionTests(unittest.TestCase):
         self.current = datetime(2026, 12, 31, 11, 0, tzinfo=dist.SHANGHAI)
         self.calls = []
         self.ledger = self.output / 'distribution/history.json'
+        self.profile = base / 'profiles.local.json'
+        self.save(self.profile, {'bilibili': {'homepage': 'https://space.bilibili.com/123456'}})
+        self.enterContext(patch.object(dist, 'HERE', base))
         self.hook = lambda job: {'state': 'submitted'}
         for key, val in dict(ROOT=base, now=lambda: self.current, inside=lambda p: base/p,
                              config=lambda: {'outputRoot': 'output'}, worker=self.transport,
@@ -84,6 +87,8 @@ class DistributionTests(unittest.TestCase):
         self.assertEqual(list(jobs), ['bilibili', 'tencent'])
         self.assertEqual(sum(len(j['covers']) for j in jobs.values()), 3)
         self.assertEqual(jobs['bilibili']['tags'], ['对称'])
+        self.assertEqual(jobs['bilibili']['expected_uid'], '123456')
+        self.assertIn('目标 UID 123456', Path(result['page']).read_text(encoding='utf8'))
         self.assertIn('21:00', jobs['bilibili']['schedule'])
         self.assertIn('&lt;花纹&gt;', Path(result['page']).read_text(encoding='utf8'))
         for name, job in jobs.items():
@@ -91,6 +96,18 @@ class DistributionTests(unittest.TestCase):
             for kind, file in job['covers'].items():
                 with Image.open(file['path']) as image:
                     self.assertEqual(image.size, editions.SIZES[name][kind])
+
+    def test_target_uid_required_and_recorded(self):
+        self.hook = lambda job: dict(state='submitted', uid='123456', nickname='测试', receipt='BV1abc123456')
+        self.run_action(platform='bilibili')
+        row = dist.history(self.ledger)[0]
+        self.assertEqual(row['expected_uid'], row['uid'])
+        with patch.object(dist, 'aliases', return_value={'bilibili': 'new'}):
+            self.assertEqual(self.run_action(platform='bilibili')['results']['bilibili']['state'], 'skipped')
+        self.save(self.profile, {'bilibili': {'homepage': 'https://example.com/123456'}})
+        with self.assertRaisesRegex(ValueError, 'UID'):
+            self.run_action(platform='bilibili')
+        self.assertEqual(len(self.calls), 1)
 
     def test_tencent_collection_default_override_and_opt_out(self):
         tokens = set()
