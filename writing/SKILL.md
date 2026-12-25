@@ -5,6 +5,8 @@ description: 为数语视频构思讲解口播或零人声剧情动画；需要�
 
 # 数语口播写作
 
+讲解片同时使用人物、历史或连续场景时，按需参考[人物线、概念线与场景线](references/editing.md#让人物线概念线和场景线互相推动)，并与[数学视觉解释](../motion/references/visual-explanation.md#场景与模型切换)共同规划。纯剧情动画继续参考[无讲解故事动画](references/story-animation.md)。
+
 让观众从具体问题或行动中理解数学。先读 `BRIEF.md` 的 `mode`：`explainer` 使用下文的讲解写作流程；`story-animation` 先读 [无讲解剧情动画](references/story-animation.md)，默认零人声、零台词、无配音字幕，只设计故事、规则、动作与非人声声音事件。只有用户明确要求画外音时才写配音剧情变体；启用的配音字幕使用真实词时间。用户明确的范围、语气和已有选择优先。
 
 ## 从当前材料开始
