@@ -4,6 +4,7 @@
 
 | 作品 | 片长与完整视频 | 预览片段（成片时间） |
 | --- | --- | --- |
+| 证明看完了，为什么还没懂？ | 4 分 55 秒 · [黑白线稿示例](../style/line-art.md) | [00:45.7–00:53.7](previews/thurston-understand.gif) |
 | 一只梨有多弯？ | 5 分钟 | [00:06–00:14](previews/gauss-bonnet-pear.gif) |
 | 一滴蜂蜜，怎么算出总曲率？ | 2 分 52 秒 | [00:03.5–00:11.5](previews/gauss-bonnet-flow.gif) |
 | 数学中的光滑，到底是什么意思？ | [6 分 57 秒 MP4](videos/smooth-structure-long.mp4?raw=true) · [封面 JPG](covers/smooth-structure-long-cover.jpg) | [01:40–01:48](previews/smooth-structure-long.gif) |
