@@ -5,7 +5,7 @@ description: 设计数语教学动画的对象动作、镜头运动与场景转�
 
 # 数语动作、镜头与转场
 
-从当前作品的理解障碍出发：观众需要看清哪个对象、哪个变化和哪个结果。保留数语配色和现有数学模型。先读 `BRIEF.md` 的模式：讲解片沿用口播时钟；`story-animation` 按 [无讲解剧情动画](../writing/references/story-animation.md) 先设计行动因果和粗动画，再协调真实配音时间。无配音的动作与声音事件不强行绑定某个词。
+从当前作品的理解障碍出发：观众需要看清哪个对象、哪个变化和哪个结果。保留数语配色和现有数学模型。先读 `BRIEF.md` 的模式：讲解片有旁白时沿用口播时钟，关闭旁白时用镜头时钟。`story-animation` 按 [无讲解剧情动画](../writing/references/story-animation.md) 先设计行动因果和粗动画，再协调真实配音时间。无配音的动作与声音事件不强行绑定某个词。
 
 ## 选择能力
 
@@ -28,6 +28,8 @@ description: 设计数语教学动画的对象动作、镜头运动与场景转�
 `shuyu.ps1 prepare <项目>`将运行时打包到作品的`assets/lib/`：`camera.js`提供`ShuyuCamera`，`transitions.js`提供`ShuyuTransitions`和`ShuyuMotionChecks`，`travel.js`提供`ShuyuTravel`，`construction.js`提供`ShuyuConstruction`。作品使用包内资源，源码只在本模块维护。
 
 ## 设计动作
+
+讲解片按[写作与动画的交接](../writing/references/files.md#写作与动画的交接)读取 `DIRECTION.md`。把关键关系落实到动作中，按观察需要拆镜或连续演示。若镜头缺少推理依据，和 writing 一起补齐。
 
 用 `shuyu learn <项目> --focus "人物缩小，尺和步长怎样变"` 查同类试拍的时间与证据。先检查局部尺度与镜头缩放是否混在一起，再看地面接触、手掌握点和小尺寸可读性。若用过所列做法，按[复盘流程](../docs/REFERENCE-REVIEW.md)记录实际表现，包括失败和待验证的结果。
 
