@@ -4,10 +4,11 @@
   'use strict';
   const {driver,slots}=root.ShuyuActorMotion;
   const {model}=root.ShuyuMathModel;
-  function create(ctx,{design={},skin,wardrobe,cues,walk,blinks}={}){
+  function create(ctx,{design={},skin,wardrobe,cues,walk,blinks,rigFactory}={}){
     const m=model(design);
     const parts=skin||root.ShuyuMathSkin.make(m,wardrobe);
-    const rig=root.ShuyuSpriteRig.create(ctx,slots,parts);
+    if(rigFactory!==undefined&&typeof rigFactory!=='function')throw TypeError('Expected a rig factory');
+    const rig=rigFactory?rigFactory(ctx,parts,m):root.ShuyuSpriteRig.create(ctx,slots,parts);
     let act=driver(m,cues,{walk,blinks});
     function sample(t,{x=0,ground=0,scale=1,facing=1,target,look=target}={}){
       if(![x,ground,scale].every(Number.isFinite)||scale<=0||![1,-1].includes(facing))

@@ -15,19 +15,30 @@ from pathlib import Path
 from build_sync import copy_if_changed, write_if_changed
 from bundle_assets import BUNDLES, FILES, FONTS, NPM
 from font_assets import build_subset
+from style_library import resolve as resolve_style
 
 
 def prepare_libraries(assets):
     brief = assets.parent / 'BRIEF.md'
     front = brief.read_text(encoding='utf-8-sig').split('---', 2) if brief.is_file() else []
-    line_art = len(front) == 3 and not front[0].strip() and re.search(
-        r'''^style:[ \t]*["']?line-art["']?[ \t]*$''', front[1], re.M)
+    match = re.search(r'''^style:[ \t]*["']?([^"'# \t\r\n]+)''', front[1], re.M) if len(front) == 3 else None
+    style = resolve_style(match.group(1) if match else None)
     for target, source in FILES.items():
         dest = assets / target
         dest.parent.mkdir(parents=True, exist_ok=True)
-        if target == 'style/tokens.css' and line_art:
-            write_if_changed(dest, source.read_text(encoding='utf-8') + '\n' +
-                             source.with_name('line-art.css').read_text(encoding='utf-8'))
+        if target == 'style/tokens.css':
+            appended = style.get('cssAppend', [])
+            if not appended:
+                copy_if_changed(source, dest)
+            else:
+                css = source.read_text(encoding='utf-8')
+                repository = Path(__file__).resolve().parents[1]
+                for relative in appended:
+                    extra = (repository / relative).resolve()
+                    if not extra.is_relative_to(repository):
+                        raise ValueError(f'Style CSS path escapes repository: {relative}')
+                    css += '\n' + extra.read_text(encoding='utf-8')
+                write_if_changed(dest, css)
         elif target == 'vendor/katex/katex.min.css':
             # KaTeX_Main is shipped below. HyperFrames otherwise resolves the
             # unused Times fallback to remote EB Garamond and can stall offline.
@@ -37,6 +48,16 @@ def prepare_libraries(assets):
             write_if_changed(dest, css.replace('KaTeX_Main,Times New Roman,serif', 'KaTeX_Main,serif'))
         else:
             copy_if_changed(source, dest)
+    repository = Path(__file__).resolve().parents[1]
+    for item in style.get('files', []):
+        source = (repository / item['source']).resolve()
+        relative_target = Path(item['target'])
+        destination = (assets / relative_target).resolve()
+        if not source.is_relative_to(repository) or not destination.is_relative_to(assets.resolve()):
+            raise ValueError(f'Invalid registered style file: {item}')
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        copy_if_changed(source, destination)
+
     for target, sources in BUNDLES.items():
         dest = assets / target
         dest.parent.mkdir(parents=True, exist_ok=True)

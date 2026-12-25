@@ -125,6 +125,8 @@ class WorkspaceTests(unittest.TestCase):
             workspace.output_dir('test-film', '..', '..', 'outside')
 
     def test_registered_versions_override_the_common_default(self):
+        self.assertEqual(workspace.config()['hyperframes'], '0.10.70')
+        self.assertEqual(workspace.hyperframes_version('math-actors'), '0.10.70')
         self.assertEqual(workspace.hyperframes_version('staircase-test'), '0.8.220')
         self.assertEqual(workspace.hyperframes_version('brand'), workspace.config()['hyperframes'])
 

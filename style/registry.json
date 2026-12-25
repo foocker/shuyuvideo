@@ -1,0 +1,50 @@
+{
+  "schema": "shuyu-style-library/v1",
+  "defaultStyle": "shuyu",
+  "selection": {
+    "readFields": ["BRIEF.md", "DIRECTION.md", "SCRIPT.md", "storyboard.md"],
+    "rule": "Use an explicitly selected style. If none is specified, use defaultStyle. Resolve legacy names through aliases and write the canonical id to new briefs.",
+    "keepIndependentFrom": ["mode", "narration", "math topic", "character family"]
+  },
+  "styles": [
+    {
+      "id": "shuyu",
+      "label": "数语风格",
+      "aliases": ["warm", "shuyu-warm", "数语暖白"],
+      "status": "local_ready",
+      "guide": "style/README.md",
+      "preview": "style/preview.html",
+      "palette": "style/tokens.json",
+      "assets": ["assets/style/tokens.css", "assets/style/tokens.js"],
+      "cssAppend": [],
+      "files": [],
+      "direction": [
+        "沿用高斯–博内视频所用的暖白底色和数语颜色语义。数学对象、公式、人物和来自其他引擎的片段共享同一套颜色职责。",
+        "按题目组织构图和留白，颜色承担数学含义。具体镜头布局随讲解对象调整。"
+      ]
+    },
+    {
+      "id": "line-art",
+      "label": "黑白线稿",
+      "aliases": ["黑白线条风", "black-white-line"],
+      "status": "local_ready",
+      "guide": "style/line-art.md",
+      "preview": "style/line-art-preview.html",
+      "palette": "style/tokens.json",
+      "assets": [
+        "assets/style/tokens.css",
+        "assets/lib/line-art.js",
+        "assets/lib/sprite-rig.js",
+        "assets/lib/line-actor.js",
+        "assets/lib/illustrator.js"
+      ],
+      "cssAppend": ["style/line-art.css"],
+      "files": [],
+      "direction": [
+        "采用黑底白线稿，按 style/line-art.md 设计。新人物先看 examples/math-actors/README.md，用参数配置轮廓、比例和数学纹样，先试已有动作片段和目标跟踪。",
+        "加载 assets/style/tokens.css、assets/lib/line-art.js、assets/lib/sprite-rig.js、assets/lib/actor-motion.js、assets/lib/line-actor.js 与 assets/lib/illustrator.js。平面动作按固定骨长驱动肘膝，检查袖口、指尖、道具握点和脚底接触。",
+        "用白描交代轮廓，排线跟随衣片或曲面转向。近景关注眼神和手势，远景减少线条。强调色出现时注明对应的数学量。"
+      ]
+    }
+  ]
+}

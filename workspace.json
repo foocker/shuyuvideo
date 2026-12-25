@@ -4,7 +4,7 @@
   "cacheRoot": ".cache",
   "pythonEnvironment": ".venv",
   "manimEnvironment": "envs/manim",
-  "hyperframes": "0.8.223",
+  "hyperframes": "0.10.70",
   "fonts": "style/fonts.json",
   "brandIntro": {
     "default": true,
@@ -13,37 +13,37 @@
   "projects": {
     "math-actors": {
       "source": "examples/math-actors",
-      "hyperframes": "0.8.223",
+      "hyperframes": "0.10.70",
       "video": "math-actors.mp4",
       "brandIntro": false
     },
     "sprite-actor": {
       "source": "examples/sprite-actor",
-      "hyperframes": "0.8.223",
+      "hyperframes": "0.10.70",
       "video": "sprite-actor.mp4",
       "brandIntro": false
     },
     "disk-walk": {
       "source": "examples/disk-walk",
-      "hyperframes": "0.8.223",
+      "hyperframes": "0.10.70",
       "video": "disk-walk.mp4",
       "brandIntro": false
     },
     "ai-gdp": {
       "source": "films/ai-gdp",
-      "hyperframes": "0.8.223",
+      "hyperframes": "0.10.70",
       "video": "ai-gdp.mp4",
       "brandIntro": false
     },
     "plane-symmetry": {
       "source": "films/plane-symmetry",
-      "hyperframes": "0.8.223",
+      "hyperframes": "0.10.70",
       "video": "plane-symmetry.mp4",
       "brandIntro": false
     },
     "smooth-structure": {
       "source": "films/smooth-structure",
-      "hyperframes": "0.8.223",
+      "hyperframes": "0.10.70",
       "video": "smooth-structure.mp4"
     },
     "character": {
@@ -85,7 +85,7 @@
     },
     "escher-encounter-explainer": {
       "source": "films/escher-encounter/explainer",
-      "hyperframes": "0.8.223",
+      "hyperframes": "0.10.70",
       "video": "escher-encounter-explainer.mp4"
     },
     "human-to-sphere": {
@@ -94,11 +94,11 @@
     },
     "human-to-sphere-explainer": {
       "source": "films/human-to-sphere/explainer",
-      "hyperframes": "0.8.223"
+      "hyperframes": "0.10.70"
     },
     "mobius-explainer": {
       "source": "films/mobius/explainer",
-      "hyperframes": "0.8.223"
+      "hyperframes": "0.10.70"
     },
     "mobius": {
       "source": "films/mobius",
@@ -122,22 +122,22 @@
     },
     "topology-unlock-explainer": {
       "source": "films/topology-unlock/explainer",
-      "hyperframes": "0.8.223"
+      "hyperframes": "0.10.70"
     },
     "smooth-structure-long": {
       "source": "films/smooth-structure-long",
-      "hyperframes": "0.8.223",
+      "hyperframes": "0.10.70",
       "video": "smooth-structure-long.mp4"
     },
     "permutation-dream": {
       "source": "films/permutation-dream",
-      "hyperframes": "0.8.223",
+      "hyperframes": "0.10.70",
       "video": "permutation-dream.mp4",
       "brandIntro": false
     },
     "character-ink": {
       "source": "character/ink",
-      "hyperframes": "0.8.223",
+      "hyperframes": "0.10.70",
       "video": "ink-actions.mp4",
       "brandIntro": false,
       "fonts": {
@@ -147,7 +147,7 @@
     },
     "character-stickman": {
       "source": "character/stickman",
-      "hyperframes": "0.8.223",
+      "hyperframes": "0.10.70",
       "video": "stickman-actions.mp4",
       "brandIntro": false,
       "fonts": {
@@ -157,7 +157,7 @@
     },
     "sporadic-signal": {
       "source": "films/sporadic-signal",
-      "hyperframes": "0.8.223",
+      "hyperframes": "0.10.70",
       "video": "sporadic-signal.mp4",
       "brandIntro": false
     },

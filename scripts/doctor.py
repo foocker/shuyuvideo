@@ -25,6 +25,7 @@ AUDIO_PACKAGES = {'numpy', 'soundfile', 'edge-tts', 'praat-parselmouth'}
 # These features are not used by the repository's local render / edge-tts workflow.
 OPTIONAL_HF_CHECKS = {'whisper-cpp', 'TTS (Kokoro)', 'BGM (MusicGen)', 'Docker', 'Docker running'}
 DEFAULT_HF_VERSION = workspace.config()['hyperframes']
+HF_NPM_REGISTRY = 'https://registry.npmjs.org'
 
 
 def result(name, ok, detail, fix='', optional=False):
@@ -116,9 +117,9 @@ def classify_hyperframes(payload, version):
     rows = []
     for item in checks:
         name = item['name']
-        fix = item.get('hint', f'npx --yes hyperframes@{version} doctor')
+        fix = item.get('hint', f'npx --yes --registry={HF_NPM_REGISTRY} hyperframes@{version} doctor')
         if name == 'Chrome':
-            fix = f'npx --yes hyperframes@{version} browser ensure'
+            fix = f'npx --yes --registry={HF_NPM_REGISTRY} hyperframes@{version} browser ensure'
         update_only = name == 'Version' and 'available' in item.get('detail', '')
         if update_only:
             fix = 'Optional update only; keep the project pin until an upgrade has been tested.'
@@ -127,13 +128,14 @@ def classify_hyperframes(payload, version):
     # Never use the child's zero exit status as proof of readiness.
     if payload.get('ok') is not True and all(r['status'] == 'ok' for r in rows):
         rows.append(result('HyperFrames', False, 'Doctor reported ok=false without a failing check',
-                           f'npx --yes hyperframes@{version} doctor'))
+                            f'npx --yes --registry={HF_NPM_REGISTRY} hyperframes@{version} doctor'))
     return rows
 
 
 def render_checks(project):
-    rows = [executable_check('node', ['--version'], 'Install Node.js 22+ LTS: https://nodejs.org/', (22,)),
-            executable_check('npm', ['--version'], 'Install Node.js 22+ LTS, which includes npm.')]
+    node_fix = 'Install Node.js 22.19+ LTS: https://nodejs.org/'
+    rows = [executable_check('node', ['--version'], node_fix, (22, 19)),
+            executable_check('npm', ['--version'], node_fix)]
     manifest = json.loads((ROOT / 'package.json').read_text(encoding='utf-8'))
     for package, expected in manifest['dependencies'].items():
         path = ROOT / 'node_modules' / package / 'package.json'
@@ -157,13 +159,15 @@ def render_checks(project):
         version = hyperframes_version(project)
         npx = shutil.which('npx')
         if not npx:
-            raise RuntimeError('npx is not on PATH; install Node.js 22+ LTS')
-        text = command([npx, '--offline', '--yes', f'hyperframes@{version}', 'doctor', '--json'], cwd=project, timeout=45)
+            raise RuntimeError('npx is not on PATH; install Node.js 22.19+ LTS')
+        text = command([npx, '--offline', '--yes', f'--registry={HF_NPM_REGISTRY}',
+                        f'hyperframes@{version}', 'doctor', '--json'], cwd=project, timeout=45)
         payload = json.loads(text)
         rows.extend(classify_hyperframes(payload, version))
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
         version = locals().get('version', DEFAULT_HF_VERSION)
-        rows.append(result('HyperFrames', False, str(exc), f'npx --yes hyperframes@{version} doctor --json'))
+        rows.append(result('HyperFrames', False, str(exc),
+                           f'npx --yes --registry={HF_NPM_REGISTRY} hyperframes@{version} doctor --json'))
     return rows
 
 

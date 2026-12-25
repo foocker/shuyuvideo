@@ -1,9 +1,13 @@
 {
-  "version": "0.3.0",
-  "updated": "2026-11-10",
+  "version": "0.4.0",
+  "updated": "2026-12-25",
   "defaultStyle": "shuyu-warm@1.0.0",
   "purpose": "以数语现有视觉身份为基础，逐步积累素材、公共能力、作品、表达方法和案例研究。",
-  "localOnly": ["films/", "studies/", "output/"],
+  "localOnly": [
+    "films/",
+    "studies/",
+    "output/"
+  ],
   "statusDefinitions": {
     "local_ready": "在本仓库有明确使用入口；验证范围见对应说明",
     "work_specific": "作品专用实现，不代表已抽成通用库",
@@ -113,7 +117,7 @@
       "status": "work_specific",
       "path": "films/escher-encounter/README.md",
       "preview": "films/escher-encounter/renders/encounter.mp4",
-      "note": "Escher 原作的 36 秒三维演绎；数语暖白、圆环步态、握手接触，附逐帧验证"
+      "note": "Escher 原作的 36 秒三维演绎；数语风格、圆环步态、握手接触，附逐帧验证"
     },
     {
       "id": "escher-encounter-explainer",
@@ -172,11 +176,30 @@
     {
       "id": "shuyu-warm",
       "category": "style",
-      "name": "数语暖白 v1",
+      "name": "数语风格 v1",
       "status": "local_ready",
       "path": "style/README.md",
       "preview": "style/preview.html",
       "tokens": "style/tokens.json"
+    },
+    {
+      "id": "math-character-library",
+      "category": "assets",
+      "name": "数学人物角色素材库",
+      "status": "local_ready",
+      "path": "character/registry.json",
+      "preview": "examples/math-actors/workshop.html",
+      "documentation": "character/README.md",
+      "note": "人物触发先复用已登记角色或匹配的数学元素，没有匹配时从 math-actor 生成参数化人物；每部作品将实际选择写入 assets/characters.json"
+    },
+    {
+      "id": "math-character-driver",
+      "category": "capabilities",
+      "name": "数学人物统一动作驱动",
+      "status": "local_ready",
+      "path": "character/registry.json",
+      "documentation": "character/AGENTS.md",
+      "note": "ShuyuMathActor、ShuyuActorMotion、ShuyuDance、ShuyuLandmarks 和 ShuyuMathFeet 共用同一套参数化骨架与动作接口"
     },
     {
       "id": "omega",

@@ -115,7 +115,7 @@ Astra（`shuyu math`）是“模型写数学依据和 Manim 场景、再由模�
 | 模块 | 作用 |
 | --- | --- |
 | [motion/](../motion/SKILL.md) | 动作设计、[镜头运动](../motion/references/camera.md)、[场景转场](../motion/references/transitions.md)，以及路径、衔接和时间取样检查 |
-| [character/](../character/README.md) | Ω、火柴人、墨影分别放在独立子目录中。每个镜头单独指定角色位置、动作和朝向 |
+| [character/](../character/README.md) | 数学人物素材库与 Ω、火柴人、墨影分别放在独立子目录中。每个镜头单独指定角色位置、动作和朝向，数学人物优先从 registry 复用 |
 | [style/](../style/README.md) | 颜色、字号、语义角色 |
 
 motion 内按职责分层，镜头与转场不再是与 motion 并列的能力目录：

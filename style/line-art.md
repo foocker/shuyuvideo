@@ -1,17 +1,17 @@
-# 黑白线条风
+# 黑白线稿
 
 [播放绘图员试镜，拖动圆上的点](line-art-preview.html) · [绘图函数](../motion/runtime/line-art.js) · [动作库](../character/line-actor/line-actor.js) · [原创绘图员](../character/line-actor/illustrator.js)
 
 ## 开工
 
-在 Studio 的「新建作品」中选择黑白线条风。命令行可用
+在 Studio 的「新建作品」中选择黑白线稿。命令行可用
 
 ```powershell
 .\shuyu.ps1 start circle-angle --mode explainer --style line-art --title "直径所对的圆周角"
 .\shuyu.ps1 learn circle-angle --focus "人物指向直径，作图后如何验证任意一点"
 ```
 
-简报的头部记录 `style: line-art`。两种叙事模式都能选。省略或设为 `warm` 时使用原有色表。每次 `prepare` 仅在本片构建包的 `assets/style/tokens.css` 合入所选配色。硬编码颜色、已有图片和镜头需要按本片重画。新建命令生成简报和导演稿，导演稿会给出人物接触点、作图与回看的提示。
+简报的头部记录 `style: line-art`。两种叙事模式都能选。省略时使用注册表默认的 `shuyu` 数语风格，旧别名 `warm` 仍可用。每次 `prepare` 根据 `style/registry.json` 将本片登记的配色补丁合入 `assets/style/tokens.css`。硬编码颜色、已有图片和镜头需要按本片重画。新建命令生成简报和导演稿，导演稿会给出人物接触点、作图与回看的提示。
 
 ## 先找一个能看见后果的动作
 

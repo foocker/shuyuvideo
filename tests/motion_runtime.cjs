@@ -23,6 +23,19 @@ const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
 vm.runInThisContext(readFileSync(path.join(__dirname,'../examples/math-actors/stage.js'),'utf8'));
 const gap=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 
+test('math actor accepts a shared family-specific rig factory',()=>{
+  const ctx={},skin={},rig={render(){}},m=ShuyuMathModel.model({preset:'atlas'});
+  let received;
+  const actor=ShuyuMathActor.create(ctx,{design:{preset:'atlas'},skin,rigFactory:(c,s,model)=>{
+    received={c,s,model};return rig;
+  }});
+  assert.equal(actor.rig,rig);
+  assert.equal(received.c,ctx);
+  assert.equal(received.s,skin);
+  assert.equal(received.model.spec.preset,m.spec.preset);
+  assert.throws(()=>ShuyuMathActor.create(ctx,{skin:{},rigFactory:true}),/rig factory/);
+});
+
 function captureFrame(t,sideAngle,join=0){
   return {t,hip:[.1,-1.8],lean:.08,tilt:-.14,gaze:[.3,.4],join,
     sides:[-1,1].map(s=>({upper:[.6*s,.8],lower:[.25*s,-.84],palm:s*sideAngle,

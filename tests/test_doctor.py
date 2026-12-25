@@ -30,6 +30,16 @@ class DoctorTests(unittest.TestCase):
         self.assertEqual(tts['status'], 'fail')
         self.assertIn('pip install -r', tts['fix'])
 
+    def test_hyperframes_node_floor_is_22_19(self):
+        with patch.object(doctor.shutil, 'which', return_value='node'), \
+             patch.object(doctor, 'command', return_value='v22.18.0'):
+            old = doctor.executable_check('node', ['--version'], 'upgrade Node', (22, 19))
+        with patch.object(doctor.shutil, 'which', return_value='node'), \
+             patch.object(doctor, 'command', return_value='v22.20.0'):
+            current = doctor.executable_check('node', ['--version'], 'upgrade Node', (22, 19))
+        self.assertEqual(old['status'], 'fail')
+        self.assertEqual(current['status'], 'ok')
+
     def test_missing_dependency_has_fix(self):
         with patch.object(doctor.importlib.metadata, 'version', side_effect=doctor.importlib.metadata.PackageNotFoundError('missing')):
             checks = doctor.python_checks(audio_only=True)

@@ -10,7 +10,7 @@
 .\shuyu.ps1 layout
 ```
 
-需要 Python 3.11+、Node.js 22+、FFmpeg/ffprobe、Chrome。`setup` 安装 Python 包及根目录 npm 锁定依赖，不调用模型、不修改登录。
+需要 Python 3.11+、Node.js 22.19+、FFmpeg/ffprobe、Chrome。HyperFrames 0.10.70 起要求 Node.js 22.19+。`shuyu` 从 npmjs.org 获取 `workspace.json` 登记的精确 CLI 版本，不把 HyperFrames CLI、模板或素材库安装进项目依赖。`setup` 安装 Python 包及根目录 npm 锁定依赖，不调用模型、不修改登录。
 
 Manim 及其系统依赖（LaTeX、dvisvgm 等）按 [Manim 官方安装说明](https://docs.manim.community/en/stable/installation/uv.html) 准备，版本范围见 [requirements-math.txt](../requirements-math.txt)。本仓库的 Manim 渲染环境放在 `envs/manim/`，是一个 uv 项目，`pyproject.toml` 和 `uv.lock` 纳入版本管理，`.venv` 被忽略：
 

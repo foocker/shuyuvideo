@@ -28,6 +28,8 @@ FILES = {
     'lib/dance.js': REPO / 'motion/runtime/dance.js',
     'lib/landmarks.js': REPO / 'motion/runtime/landmarks.js',
     'lib/math-actor.js': REPO / 'character/math-actor/math-actor.js',
+    'lib/ink-mathematician-portraits.js': REPO / 'character/line-art-mathematicians/portraits.js',
+    'lib/ink-mathematician-cast.js': REPO / 'character/line-art-mathematicians/cast.js',
     'lib/pen-actor.js': REPO / 'character/line-actor/pen-actor.js',
     'lib/pen-skin.js': REPO / 'character/line-actor/pen-skin.js',
     'lib/surveyor.js': REPO / 'character/surveyor/surveyor.js',
@@ -36,6 +38,7 @@ FILES = {
     'lib/tex.js': REPO / 'style/adapters/tex.js',
     'lib/sanlian.js': REPO / 'brand/lib/sanlian.js',
     'style/tokens.css': REPO / 'style/tokens.css',
+    'style/tokens.js': REPO / 'style/tokens.js',
 }
 BUNDLES = {
     # Preserve the published file and legacy check API without duplicating

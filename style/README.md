@@ -1,8 +1,8 @@
-# 数语暖白 · 视觉基线 v1
+# 数语风格 · 视觉基线 v1
 
-[打开风格页](preview.html) · [机器参数](tokens.json) · [视觉审查与验证](AUDIT.md) · [Math-To-Manim 接入约定](../math/README.md)
+[打开风格页](preview.html) · [风格注册表](registry.json) · [机器参数](tokens.json) · [视觉审查与验证](AUDIT.md) · [Math-To-Manim 接入约定](../math/README.md)
 
-默认使用本页的数语暖白。新建作品时也可单独选用 [黑白线条风](line-art.md)，打开 [原创绘图员试镜](line-art-preview.html) 观看手势和作图，拖动圆上的点验证角度关系。
+当前默认风格为数语风格，沿用高斯–博内视频的暖白视觉基线。新建作品也可选择 [黑白线稿](line-art.md)。所有可选风格与触发规则见 [style/registry.json](registry.json) 和 [style/AGENTS.md](AGENTS.md)。打开 [原创绘图员试镜](line-art-preview.html) 可观看手势和作图，并拖动圆上的点验证角度关系。
 
 视觉风格与[讲解 / 无讲解模式](../docs/PRODUCTION-OPTIONS.md) 独立。无讲解模式默认零人声、零台词，由故事与动作推进。[剧情动画指引](../writing/references/story-animation.md) 说明分镜、声音和内涵。
 

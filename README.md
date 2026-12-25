@@ -2,7 +2,7 @@
 
 Windows 可双击 [Studio.cmd](Studio.cmd) 或在本目录运行 `npm run studio` 打开本地桌面工作台。可从稿件拆分镜，在总览查证明出处、连听配音、预览批量修改，再逐镜审片。首次安装和操作见 [数语 Studio](studio/README.md)，参考项目与取舍见[第二阶段设计记录](studio/RESEARCH.md)。
 
-数学科普视频的制作仓库：研究好的视频，积累风格、角色和镜头，核对数学依据，再合成成片。开工可选 **讲解模式** 或 **无讲解模式（剧情动画）**。无讲解模式默认零人声、零台词、无配音字幕，以故事、动作、音乐和非人声音效推进；只有用户明确要求时才制作画外音剧情变体。Manim 按镜头需要选择。
+数学科普视频的制作仓库：拆解用户选择的参考片段，区分局部观察与质量标杆，积累风格、角色和镜头，核对数学依据，再合成成片。开工可选 **讲解模式** 或 **无讲解模式（剧情动画）**。无讲解模式默认零人声、零台词、无配音字幕，以故事、动作、音乐和非人声音效推进；只有用户明确要求时才制作画外音剧情变体。Manim 按镜头需要选择。
 
 首次使用看 [安装与命令](docs/SETUP.md)；制作前看 [能力选择](docs/PRODUCTION-OPTIONS.md) 和 [口播稿](docs/NARRATION.md)；引擎分工看 [架构](docs/ARCHITECTURE.md)，交付要求统一在 [验证](docs/VALIDATION.md#交付核对)。
 
@@ -37,13 +37,13 @@ Windows 可双击 [Studio.cmd](Studio.cmd) 或在本目录运行 `npm run studio
 
 | 目录 | 作用 | 入口 |
 | --- | --- | --- |
-| [style/](style/README.md) | 数语暖白视觉风格：颜色、字体、各引擎的主题适配 | [风格页](style/preview.html) |
+| [style/](style/README.md) | 数语风格与可扩展的视觉风格注册表，含黑白线稿和各引擎主题适配 | [风格页](style/preview.html) · [风格注册表](style/registry.json) |
 | [brand/](brand/README.md) | Ω 品牌片头：3 秒常用版、7 秒文字动画版 | [双版本预览](brand/preview.html) |
-| [character/](character/README.md) | Ω、火柴人、墨影：独立角色动作库，可按时间取样、导出透明素材 | [角色目录](character/README.md) |
+| [character/](character/README.md) | 数学人物素材库、Ω、火柴人、墨影：可复用角色、数学元素与动作驱动 | [角色目录](character/README.md) |
 | [writing/](writing/SKILL.md) | 科普口播构思、改稿、文风反馈与配音输入导出 | [文件与命令](writing/references/files.md) · [候选改稿案例](examples/writing/EDITING.md) |
 | [cover/](cover/SKILL.md) | 简洁封面设计、本地排版、手机图与视频/图片成对交付 | [配置与命令](cover/references/files.md) |
 | [publish/](publish/SKILL.md) | B 站和视频号定时分发、预览和投稿记录 | [分发设置与故障恢复](publish/references/social-auto-upload.md) |
-| `studies/`（本地） | 好视频的拆解：原片、字幕、抽帧、表达方法 | 本地 `studies/production-guide.md` |
+| `studies/`（本地） | 学习视频的拆解、原片、字幕与抽帧；本地素材不进入 Git | [参考片段与质量标杆规则](docs/REFERENCE-REVIEW.md) · [登记表](docs/reference-registry.json) |
 | [math/](math/README.md) | Astra 数学讲解片段：简报 → 数学依据 → 分镜 → Manim → 审核 | `.\shuyu.ps1 math doctor` |
 | [sound/](sound/README.md) | 配音、Freesound 音效选材与下载、混音和响度测量 | [音效 skill](sound/SKILL.md) |
 | [motion/](motion/SKILL.md) | 动作设计、镜头与转场运行时、路径与连续性检查 | [台阶镜头验证](examples/staircase/README.md) |

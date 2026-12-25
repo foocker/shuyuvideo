@@ -1,0 +1,458 @@
+{
+  "schema": "shuyu-character-library/v1",
+  "updated": "2026-12-25",
+  "purpose": "可复用角色、数学元素和动作驱动的本地索引。人物触发先查这里，再决定复用或生成。",
+  "defaultFamily": "math-actor",
+  "families": [
+    {
+      "id": "math-actor",
+      "kind": "parametric-2d",
+      "status": "local_ready",
+      "source": "character/math-actor",
+      "preview": "examples/math-actors/workshop.html",
+      "factory": "ShuyuMathActor.create",
+      "model": "ShuyuMathModel.model",
+      "skin": "ShuyuMathSkin.make",
+      "driver": "ShuyuActorMotion.driver",
+      "runtime": [
+        "assets/lib/line-art.js",
+        "assets/lib/sprite-rig.js",
+        "assets/lib/math-model.js",
+        "assets/lib/actor-motion.js",
+        "assets/lib/math-skin.js",
+        "assets/lib/math-actor.js"
+      ],
+      "optionalRuntime": [
+        "assets/lib/dance.js",
+        "assets/lib/landmarks.js",
+        "assets/lib/math-feet.js"
+      ],
+      "selection": {
+        "reuseNamedCharacter": true,
+        "reuseMatchingElement": true,
+        "generateOnMiss": true,
+        "recordPerFilm": "assets/characters.json",
+        "reuseMatchingPreset": true,
+        "namedCharacterStatus": "Named ink-ball profiles are registered in ink-ball-ensemble and take precedence on a person-name match."
+      },
+      "characters": [],
+      "presets": [
+        {
+          "id": "atlas",
+          "label": "白发学者",
+          "aliases": [
+            "学者",
+            "白发",
+            "老教授"
+          ],
+          "elements": [
+            "symbols",
+            "quads",
+            "algebra",
+            "number-theory"
+          ],
+          "defaultDesign": {
+            "preset": "atlas"
+          }
+        },
+        {
+          "id": "nova",
+          "label": "绘图师",
+          "aliases": [
+            "绘图师",
+            "制图",
+            "几何学者"
+          ],
+          "elements": [
+            "gradient",
+            "circles",
+            "geometry",
+            "calculus"
+          ],
+          "defaultDesign": {
+            "preset": "nova"
+          }
+        },
+        {
+          "id": "quill",
+          "label": "青年学者",
+          "aliases": [
+            "青年",
+            "研究者",
+            "新学者"
+          ],
+          "elements": [
+            "symbols",
+            "triangles",
+            "proof",
+            "analysis"
+          ],
+          "defaultDesign": {
+            "preset": "quill"
+          }
+        },
+        {
+          "id": "delta",
+          "label": "三角先生",
+          "aliases": [
+            "三角",
+            "几何",
+            "构造者"
+          ],
+          "elements": [
+            "triangles",
+            "geometry",
+            "construction",
+            "topology"
+          ],
+          "defaultDesign": {
+            "preset": "delta"
+          }
+        },
+        {
+          "id": "orbit",
+          "label": "圆小姐",
+          "aliases": [
+            "圆",
+            "曲线",
+            "拓扑"
+          ],
+          "elements": [
+            "circles",
+            "gradient",
+            "topology",
+            "dynamics"
+          ],
+          "defaultDesign": {
+            "preset": "orbit"
+          }
+        },
+        {
+          "id": "grid",
+          "label": "方格先生",
+          "aliases": [
+            "方格",
+            "网格",
+            "组合"
+          ],
+          "elements": [
+            "quads",
+            "symbols",
+            "combinatorics",
+            "discrete"
+          ],
+          "defaultDesign": {
+            "preset": "grid"
+          }
+        }
+      ],
+      "elementRules": [
+        {
+          "id": "geometry",
+          "keywords": [
+            "几何",
+            "三角形",
+            "圆",
+            "曲面",
+            "测地线",
+            "形状",
+            "geometry",
+            "triangle",
+            "circle"
+          ],
+          "preset": "delta",
+          "cloth": "triangles"
+        },
+        {
+          "id": "topology",
+          "keywords": [
+            "拓扑",
+            "同胚",
+            "亏格",
+            "流形",
+            "连续变形",
+            "topology",
+            "homeomorphism",
+            "manifold",
+            "黎曼曲面",
+            "Riemann surface"
+          ],
+          "preset": "orbit",
+          "cloth": "circles"
+        },
+        {
+          "id": "calculus",
+          "keywords": [
+            "微积分",
+            "导数",
+            "积分",
+            "极限",
+            "梯度",
+            "calculus",
+            "derivative",
+            "integral",
+            "limit"
+          ],
+          "preset": "nova",
+          "cloth": "gradient"
+        },
+        {
+          "id": "algebra",
+          "keywords": [
+            "代数",
+            "群",
+            "环",
+            "域",
+            "方程",
+            "对称",
+            "algebra",
+            "group",
+            "ring",
+            "field"
+          ],
+          "preset": "atlas",
+          "cloth": "symbols"
+        },
+        {
+          "id": "number-theory",
+          "keywords": [
+            "数论",
+            "素数",
+            "模",
+            "同余",
+            "number theory",
+            "prime",
+            "modulo"
+          ],
+          "preset": "atlas",
+          "cloth": "quads"
+        },
+        {
+          "id": "analysis",
+          "keywords": [
+            "分析",
+            "级数",
+            "函数",
+            "收敛",
+            "测度",
+            "analysis",
+            "series",
+            "function",
+            "convergence"
+          ],
+          "preset": "quill",
+          "cloth": "symbols"
+        },
+        {
+          "id": "combinatorics",
+          "keywords": [
+            "组合",
+            "图论",
+            "计数",
+            "排列",
+            "概率",
+            "离散",
+            "combinatorics",
+            "graph theory",
+            "counting",
+            "probability"
+          ],
+          "preset": "grid",
+          "cloth": "quads"
+        },
+        {
+          "id": "set-theory",
+          "keywords": [
+            "集合论",
+            "集合",
+            "基数",
+            "无穷",
+            "set theory",
+            "cardinality",
+            "infinity"
+          ],
+          "preset": "grid",
+          "cloth": "quads"
+        },
+        {
+          "id": "graph-theory",
+          "keywords": [
+            "图论",
+            "欧拉回路",
+            "桥",
+            "graph theory",
+            "Eulerian"
+          ],
+          "preset": "grid",
+          "cloth": "symbols"
+        },
+        {
+          "id": "dynamics",
+          "keywords": [
+            "动力系统",
+            "轨道",
+            "天体力学",
+            "dynamical system",
+            "orbit",
+            "mechanics"
+          ],
+          "preset": "orbit",
+          "cloth": "circles"
+        }
+      ]
+    },
+    {
+      "id": "omega",
+      "kind": "symbol-2d",
+      "status": "local_ready",
+      "source": "character/omega",
+      "preview": "character/omega/study.html",
+      "factory": "ShuyuOmega",
+      "driver": "Omega stage actions",
+      "selection": {
+        "useWhen": [
+          "brand presenter",
+          "explicit omega choice"
+        ]
+      }
+    },
+    {
+      "id": "stickman",
+      "kind": "stick-2d",
+      "status": "local_ready",
+      "source": "character/stickman",
+      "preview": "character/stickman/study.html",
+      "factory": "stickman runtime",
+      "driver": "stickman motion catalog",
+      "selection": {
+        "useWhen": [
+          "simple physical demonstration",
+          "transparent action reference"
+        ]
+      }
+    },
+    {
+      "id": "ink",
+      "kind": "illustrated-2d",
+      "status": "local_ready",
+      "source": "character/ink",
+      "preview": "character/ink/study.html",
+      "factory": "ink runtime",
+      "driver": "ink motion catalog",
+      "selection": {
+        "useWhen": [
+          "story character",
+          "prop interaction"
+        ]
+      }
+    },
+    {
+      "id": "ink-ball-ensemble",
+      "kind": "parametric-2d-portrait-collection",
+      "status": "local_ready",
+      "style": "line-art",
+      "source": "character/line-art-mathematicians",
+      "sourceFilm": "output/ink-ball/project",
+      "charactersFile": "character/line-art-mathematicians/characters.json",
+      "factory": "ShuyuInkMathCharacter.create",
+      "model": "ShuyuMathModel.model",
+      "skin": "ShuyuMathSkin.make",
+      "driver": "ShuyuActorMotion.driver",
+      "runtime": [
+        "assets/lib/line-art.js",
+        "assets/lib/sprite-rig.js",
+        "assets/lib/math-model.js",
+        "assets/lib/actor-motion.js",
+        "assets/lib/math-skin.js",
+        "assets/lib/math-feet.js",
+        "assets/lib/math-actor.js",
+        "assets/lib/ink-mathematician-portraits.js",
+        "assets/lib/ink-mathematician-cast.js"
+      ],
+      "optionalRuntime": [
+        "assets/lib/dance.js",
+        "assets/lib/landmarks.js"
+      ],
+      "selection": {
+        "reuseNamedCharacter": true,
+        "matchNamesInTopic": true,
+        "recordPerFilm": "assets/characters.json",
+        "publicDistribution": "Review source-license notes in SOURCES.md before public distribution."
+      },
+      "profileCount": 12,
+      "note": "Nine historical mathematicians and three explicit mathematical concept personifications, matching the ink-ball source film."
+    }
+  ],
+  "drivers": {
+    "rest": {
+      "api": "actor.play",
+      "clip": "rest",
+      "runtime": []
+    },
+    "present": {
+      "api": "actor.play",
+      "clip": "explain",
+      "runtime": []
+    },
+    "think": {
+      "api": "actor.play",
+      "clip": "puzzle",
+      "runtime": []
+    },
+    "insist": {
+      "api": "actor.play",
+      "clip": "insist",
+      "runtime": []
+    },
+    "greet": {
+      "api": "actor.play",
+      "clip": "greet",
+      "runtime": []
+    },
+    "walk": {
+      "api": "actor.play",
+      "walk": true,
+      "runtime": []
+    },
+    "dance": {
+      "api": "actor.dance",
+      "runtime": [
+        "assets/lib/dance.js"
+      ]
+    },
+    "tracked": {
+      "api": "actor.landmarks",
+      "runtime": [
+        "assets/lib/landmarks.js"
+      ]
+    },
+    "feet": {
+      "api": "ShuyuMathFeet.fit",
+      "runtime": [
+        "assets/lib/landmarks.js",
+        "assets/lib/math-feet.js"
+      ]
+    }
+  },
+  "agentTrigger": {
+    "topicFields": [
+      "BRIEF.md",
+      "SCRIPT.md",
+      "mathematics.md",
+      "DIRECTION.md",
+      "storyboard.md"
+    ],
+    "when": [
+      "主题出现数学家或历史人物",
+      "人物承担解释、指向、讨论或动作",
+      "镜头需要可复用的角色动作"
+    ],
+    "steps": [
+      "扫描 BRIEF.md、SCRIPT.md、mathematics.md、DIRECTION.md、storyboard.md 和分镜中的人名、数学主题与动作需求。",
+      "显式人名优先匹配 named character，其次匹配数学元素，最后才生成 math-actor。",
+      "命中后直接复用 design 和 characterId，并把本次使用记录到作品 assets/characters.json。",
+      "动作统一调用 actor.play、actor.dance、actor.landmarks；脚部接管再调用 ShuyuMathFeet.fit。",
+      "镜头记录 driver、动作窗口、目标接触点、支撑脚和验证范围，不为单个数学家复制骨架。"
+    ]
+  }
+}

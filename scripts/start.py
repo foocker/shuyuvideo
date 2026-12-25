@@ -5,19 +5,20 @@ import re
 import sys
 
 from workspace import ROOT, projects
-from directing import direction as shot_prompts, suggest
+from style_library import (choices as style_choices, default_id as default_style,
+                           direction_section as style_direction, resolve as resolve_style)
 
 
 MODES = {'explainer': '讲解模式', 'story-animation': '无讲解模式（剧情动画）'}
-STYLES = {'warm': '数语暖白', 'line-art': '黑白线条风'}
+STYLES = style_choices()
 RESERVED = {'con', 'prn', 'aux', 'nul', *(f'com{i}' for i in range(1, 10)),
             *(f'lpt{i}' for i in range(1, 10))}
 
 
 def start_film(project, mode='explainer', *, title=None, omega=None, manim='auto', narration=None, captions=None,
-               style='warm'):
-    if style not in STYLES:
-        raise ValueError('Unknown visual style')
+               style=None):
+    style_spec = resolve_style(style)
+    style = style_spec['id']
     if not re.fullmatch(r'[a-z0-9][a-z0-9_-]*', project) or project in RESERVED:
         raise ValueError('Project ID must use lowercase letters, digits, hyphens or underscores; not a reserved filename')
     if mode not in MODES or manim not in ('auto', 'selected', 'off'):
@@ -55,17 +56,19 @@ def start_film(project, mode='explainer', *, title=None, omega=None, manim='auto
             direction += '\n关闭旁白时，用连续动作和必要标注交代条件、推理和结论。\n'
         if omega == 'on':
             direction += '\n## Omega\n\n注明正文出镜时机、指向的对象和退出时机，检查遮挡。\n'
-    report = suggest(ROOT, project, title, mode)
-    if style == 'line-art':
-        direction += ('\n## 黑白线条风\n\n按 `style/line-art.md` 设计。加载 `assets/style/tokens.css` 与 '
-                      '`assets/lib/line-art.js`。新人物先看 `examples/math-actors/README.md`，'
-                      '用 `math-model.js` 配置身体比例与数学纹样，用 `actor-motion.js` 组合片段、步态和指尖目标。'
-                      '换人时检查贴腰、贴头和脚底。底层用 Kontra.js、`sprite-rig.js` 和 MotionPathPlugin。'
-                      '写出一次可见的尝试，标出角色或工具的接触点、'
-                      '数学对象的回应、留给观众比对的旧状态。\n\n'
-                      '用白描交代轮廓，排线跟着衣片或曲面转向。近景先看眼神和手势，远景减线。'
-                      '若用强调色，注明各自指向的数学量。遮掉标签再看一遍动作。\n')
-    direction += shot_prompts(report)
+    direction += style_direction(style_spec)
+    direction += ('\n## 参考片段与质量标杆\n\n'
+                  '新项目创建时不预填历史镜头建议。先明确本片解释难点、形成简报或脚本，再运行 '
+                  f'`shuyu learn {project} --focus "具体镜头难点"` 查询片段。结果区分局部观察和质量标杆，并显示证据范围与未能证明的内容。'
+                  '仓库自产作品、示例和技术测试永不作为质量标杆。用户学习视频可进入候选池，只有经过人类审核并按视觉、叙事、解释清晰度、节奏或声音明确批准的片段，才可在对应维度作为质量参照。\n')
+    direction += ('\n## 角色素材触发\n\n'
+                  '先查 `character/registry.json` 和 `character/AGENTS.md`。从 BRIEF、SCRIPT、mathematics、DIRECTION '
+                  '及分镜识别人名、数学主题和动作需求。人名命中时优先复用十二个 ink-ball profile（九位历史数学家和三个概念拟人）。未命中时按数学元素选用六个通用参数化原型，'
+                  '命中历史人物 profile 时用对应 factory 和 design，概念拟人只在明确选择时用。未命中时先匹配数学元素和通用原型。把本片实际姓名、design、element、driver 和依据写入 `assets/characters.json`，不把通用原型写成历史肖像。'
+                  '动作统一走 `ShuyuMathActor` 与 `ShuyuActorMotion`，讲解用 `actor.play`，走位用 `walk`，全身动作用 '
+                  '`actor.dance`，参考视频用 `actor.landmarks`，脚部接管时用 `ShuyuMathFeet.fit`。先用 '
+                  '`python character/library.py --topic "..." --person "..." --motion present` 做确定性选择，'
+                  '再在镜头代码中实现并检查接触点、支撑脚、遮挡和动作窗口。\n')
     sound_choice = ('零人声、零台词；按镜头时钟编排音乐与非人声音效。' if narration == 'off'
                     else ('按显式 narration: voiceover 选择制作画外音剧情变体；' if mode == 'story-animation'
                           else '保留画外配音；') + f'配音字幕为 {captions}。')
@@ -85,7 +88,7 @@ def start_film(project, mode='explainer', *, title=None, omega=None, manim='auto
         {'name': project, 'private': True},
         ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     return {'project': project, 'source': film.relative_to(ROOT).as_posix(), 'mode': mode, 'style': style,
-            'lessons': [item['lesson'] for item in report['lessons']], 'skippedRetros': report['skipped'],
+            'referenceSuggestions': 'deferred-until-concrete-focus',
             'omega': omega, 'manim': manim, 'narration': narration, 'captions': captions,
             'next': '完善 BRIEF.md 与 DIRECTION.md，按所选模式完成分镜、声音及 index.html 后再 prepare/check/render；此命令仅创建制作起点。'}
 
@@ -95,7 +98,8 @@ def main(argv=None):
     parser.add_argument('project', help='new film ID, e.g. geometry-adventure')
     parser.add_argument('--mode', choices=MODES, help='默认 explainer 讲解，story-animation 为无讲解剧情动画')
     parser.add_argument('--title')
-    parser.add_argument('--style', choices=STYLES, default='warm', help='warm 数语暖白（默认），line-art 黑白线条风')
+    parser.add_argument('--style', choices=STYLES, default=default_style(),
+                        help='visual style id, display name, or registered alias')
     parser.add_argument('--omega', choices=('on', 'off'), help='讲解角色默认关闭，讲解片可用 --omega on 启用')
     parser.add_argument('--manim', choices=('auto', 'selected', 'off'), default='auto')
     parser.add_argument('--narration', choices=('off', 'voiceover'),

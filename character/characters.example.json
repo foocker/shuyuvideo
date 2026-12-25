@@ -1,0 +1,22 @@
+{
+  "schema": "shuyu-film-characters/v1",
+  "characters": [
+    {
+      "characterId": "math-actor:orbit",
+      "person": "\u9ece\u66fc",
+      "family": "math-actor",
+      "element": "topology",
+      "preset": "orbit",
+      "design": {
+        "preset": "orbit",
+        "cloth": "circles"
+      },
+      "driver": "actor.play:explain",
+      "source": "character/math-actor",
+      "validation": [
+        "the selected motif matches the topic",
+        "hand contact and feet were checked at final shot scale"
+      ]
+    }
+  ]
+}

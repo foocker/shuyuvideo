@@ -4,7 +4,7 @@
 
 ## 基础与来源的分工
 
-- `shuyuvideo` 现有作品是视觉身份和已有数学动画能力的来源；当前基线是 [数语暖白 v1](../style/README.md)。
+- `shuyuvideo` 现有作品是视觉身份和已有数学动画能力的来源；当前默认基线命名为 [数语风格 v1](../style/README.md)，并由风格注册表管理可选样式。
 - Math-To-Manim 提供可选用的数学讲解场景和制作能力，按 [片段接入约定](../math/README.md) 适配到本仓库。
 - [art-motion 研究资料快照](../studies/references/art-motion/README.md) 保存实际引用的拆解、运动和声音方法及源码片段。它们是研究依据，尚未作为运行引擎接入；其风格库不自动替代数语的视觉身份。
 - [完整作品研究](../studies/README.md) 在本机保存案例、原视频、字幕、抽帧和来源记录，不随 Git 分发。[创作指引](../studies/production-guide.md) 把研究方法接到新片简报和分镜；本地指引存在时，Astra 新任务保存其快照。

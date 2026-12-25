@@ -1,0 +1,364 @@
+{
+  "schema": "shuyu-character-family/v1",
+  "familyId": "ink-ball-ensemble",
+  "characters": [
+    {
+      "id": "gauss",
+      "name": "高斯",
+      "aliases": [
+        "Carl Friedrich Gauss",
+        "卡尔·弗里德里希·高斯",
+        "Gauss"
+      ],
+      "kind": "historical-person",
+      "portraitIndex": 0,
+      "portraitType": "hand-drawn",
+      "mathematicalElements": [
+        "曲率",
+        "微分几何",
+        "Gauss-Bonnet"
+      ],
+      "design": {
+        "preset": "atlas",
+        "cloth": "gradient",
+        "sleeve": "plain",
+        "glasses": false,
+        "head": 1.09,
+        "waist": 72,
+        "torso": 167,
+        "arm": 106,
+        "pitch": 16
+      },
+      "source": "output/ink-ball/project/cast.js and portraits.js",
+      "distributionStatus": "Local reuse ready; review original image licenses before public distribution."
+    },
+    {
+      "id": "poincare",
+      "name": "庞加莱",
+      "aliases": [
+        "Henri Poincare",
+        "Henri Poincaré",
+        "亨利·庞加莱",
+        "Poincare"
+      ],
+      "kind": "historical-person",
+      "portraitIndex": 1,
+      "portraitType": "hand-drawn",
+      "mathematicalElements": [
+        "拓扑",
+        "动力系统",
+        "几何"
+      ],
+      "design": {
+        "preset": "quill",
+        "cloth": "quads",
+        "sleeve": "quads",
+        "glasses": true,
+        "cut": "jacket",
+        "face": "beard",
+        "shoulders": 62,
+        "leg": 137,
+        "arm": 111,
+        "head": 1.015,
+        "pitch": 24
+      },
+      "source": "output/ink-ball/project/cast.js and portraits.js",
+      "distributionStatus": "Local reuse ready; review original image licenses before public distribution."
+    },
+    {
+      "id": "surface",
+      "name": "曲面",
+      "aliases": [
+        "surface-character"
+      ],
+      "kind": "concept-personification",
+      "topicMatch": false,
+      "portraitIndex": 2,
+      "portraitType": "abstract-geometric",
+      "mathematicalElements": [
+        "曲面",
+        "流形",
+        "微分几何"
+      ],
+      "design": {
+        "preset": "nova",
+        "cloth": "gradient",
+        "sleeve": "gradient",
+        "glasses": false,
+        "cut": "jacket",
+        "head": 1.02,
+        "leg": 141,
+        "arm": 112
+      },
+      "source": "output/ink-ball/project/cast.js and portraits.js",
+      "distributionStatus": "Local reuse ready; review original image licenses before public distribution."
+    },
+    {
+      "id": "symmetry",
+      "name": "对称",
+      "aliases": [
+        "symmetry-character"
+      ],
+      "kind": "concept-personification",
+      "topicMatch": false,
+      "portraitIndex": 3,
+      "portraitType": "abstract-geometric",
+      "mathematicalElements": [
+        "对称",
+        "群作用",
+        "结构"
+      ],
+      "design": {
+        "preset": "orbit",
+        "cloth": "triangles",
+        "sleeve": "plain",
+        "glasses": false,
+        "head": 1,
+        "waist": 49,
+        "leg": 128,
+        "arm": 105
+      },
+      "source": "output/ink-ball/project/cast.js and portraits.js",
+      "distributionStatus": "Local reuse ready; review original image licenses before public distribution."
+    },
+    {
+      "id": "galois",
+      "name": "伽罗瓦",
+      "aliases": [
+        "Evariste Galois",
+        "埃瓦里斯特·伽罗瓦",
+        "Galois"
+      ],
+      "kind": "historical-person",
+      "portraitIndex": 4,
+      "portraitType": "local-reference-adapted",
+      "mathematicalElements": [
+        "群论",
+        "Galois theory",
+        "多项式"
+      ],
+      "design": {
+        "preset": "delta",
+        "cloth": "symbols",
+        "sleeve": "triangles",
+        "glasses": false,
+        "head": 1,
+        "cut": "vest",
+        "pitch": 25
+      },
+      "source": "output/ink-ball/project/cast.js and portraits.js",
+      "distributionStatus": "Local reuse ready; review original image licenses before public distribution."
+    },
+    {
+      "id": "ellipse",
+      "name": "椭圆",
+      "aliases": [
+        "ellipse-character"
+      ],
+      "kind": "concept-personification",
+      "topicMatch": false,
+      "portraitIndex": 5,
+      "portraitType": "abstract-geometric",
+      "mathematicalElements": [
+        "椭圆",
+        "曲线",
+        "圆锥曲线"
+      ],
+      "design": {
+        "preset": "quill",
+        "cloth": "circles",
+        "sleeve": "plain",
+        "glasses": true,
+        "head": 0.99,
+        "leg": 151,
+        "arm": 114
+      },
+      "source": "output/ink-ball/project/cast.js and portraits.js",
+      "distributionStatus": "Local reuse ready; review original image licenses before public distribution."
+    },
+    {
+      "id": "perelman",
+      "name": "佩雷尔曼",
+      "aliases": [
+        "Grigori Perelman",
+        "格里戈里·佩雷尔曼",
+        "Perelman"
+      ],
+      "kind": "historical-person",
+      "portraitIndex": 6,
+      "portraitType": "local-reference-adapted",
+      "mathematicalElements": [
+        "几何分析",
+        "Ricci flow",
+        "Poincare conjecture"
+      ],
+      "design": {
+        "preset": "atlas",
+        "cloth": "gradient",
+        "sleeve": "plain",
+        "glasses": false,
+        "head": 1.03,
+        "shoulders": 59,
+        "leg": 123,
+        "torso": 163,
+        "cut": "vest"
+      },
+      "source": "output/ink-ball/project/cast.js and portraits.js",
+      "distributionStatus": "Local reuse ready; review original image licenses before public distribution."
+    },
+    {
+      "id": "thurston",
+      "name": "瑟斯顿",
+      "aliases": [
+        "William Thurston",
+        "威廉·瑟斯顿",
+        "Thurston"
+      ],
+      "kind": "historical-person",
+      "portraitIndex": 7,
+      "portraitType": "local-reference-adapted",
+      "mathematicalElements": [
+        "3-manifolds",
+        "几何化纲领",
+        "双双曲面"
+      ],
+      "design": {
+        "preset": "grid",
+        "cloth": "triangles",
+        "sleeve": "quads",
+        "glasses": false,
+        "head": 1.02,
+        "leg": 118,
+        "pitch": 24
+      },
+      "source": "output/ink-ball/project/cast.js and portraits.js",
+      "distributionStatus": "Local reuse ready; review original image licenses before public distribution."
+    },
+    {
+      "id": "grothendieck",
+      "name": "格罗滕迪克",
+      "aliases": [
+        "Alexander Grothendieck",
+        "亚历山大·格罗滕迪克",
+        "Grothendieck"
+      ],
+      "kind": "historical-person",
+      "portraitIndex": 8,
+      "portraitType": "local-reference-adapted",
+      "mathematicalElements": [
+        "代数几何",
+        "概型",
+        "范畴"
+      ],
+      "design": {
+        "preset": "grid",
+        "cloth": "quads",
+        "sleeve": "gradient",
+        "glasses": true,
+        "waist": 54,
+        "shoulders": 58,
+        "arm": 116,
+        "torso": 178,
+        "leg": 145,
+        "head": 0.94
+      },
+      "source": "output/ink-ball/project/cast.js and portraits.js",
+      "distributionStatus": "Local reuse ready; review original image licenses before public distribution."
+    },
+    {
+      "id": "erdos",
+      "name": "爱多士",
+      "aliases": [
+        "Paul Erdos",
+        "Paul Erdős",
+        "保罗·爱多士",
+        "Erdos",
+        "Erdős"
+      ],
+      "kind": "historical-person",
+      "portraitIndex": 9,
+      "portraitType": "local-reference-adapted",
+      "mathematicalElements": [
+        "数论",
+        "组合数学",
+        "图论"
+      ],
+      "design": {
+        "preset": "quill",
+        "cloth": "circles",
+        "sleeve": "symbols",
+        "glasses": false,
+        "cut": "jacket",
+        "waist": 44,
+        "head": 0.98,
+        "leg": 150,
+        "pitch": 24
+      },
+      "source": "output/ink-ball/project/cast.js and portraits.js",
+      "distributionStatus": "Local reuse ready; review original image licenses before public distribution."
+    },
+    {
+      "id": "ramanujan",
+      "name": "拉马努金",
+      "aliases": [
+        "Srinivasa Ramanujan",
+        "斯里尼瓦瑟·拉马努金",
+        "Ramanujan"
+      ],
+      "kind": "historical-person",
+      "portraitIndex": 10,
+      "portraitType": "local-reference-adapted",
+      "mathematicalElements": [
+        "数论",
+        "分割数",
+        "q-series"
+      ],
+      "design": {
+        "preset": "orbit",
+        "cloth": "symbols",
+        "sleeve": "plain",
+        "glasses": false,
+        "head": 1.03,
+        "cut": "vest",
+        "waist": 51,
+        "shoulders": 57,
+        "pitch": 23,
+        "leg": 121
+      },
+      "source": "output/ink-ball/project/cast.js and portraits.js",
+      "distributionStatus": "Local reuse ready; review original image licenses before public distribution."
+    },
+    {
+      "id": "hua-luogeng",
+      "name": "华罗庚",
+      "aliases": [
+        "Hua Luogeng",
+        "Hua Luo-keng",
+        "华罗庚先生"
+      ],
+      "kind": "historical-person",
+      "portraitIndex": 11,
+      "portraitType": "local-reference-adapted",
+      "mathematicalElements": [
+        "数论",
+        "解析数论",
+        "哥德巴赫问题"
+      ],
+      "design": {
+        "preset": "delta",
+        "cloth": "plain",
+        "sleeve": "gradient",
+        "glasses": true,
+        "face": "square",
+        "cut": "jacket",
+        "shoulders": 64,
+        "waist": 59,
+        "arm": 110,
+        "leg": 132,
+        "torso": 167
+      },
+      "source": "output/ink-ball/project/cast.js and portraits.js",
+      "distributionStatus": "Local reuse ready; review original image licenses before public distribution."
+    }
+  ]
+}

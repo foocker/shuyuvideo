@@ -48,8 +48,8 @@ class StartTests(unittest.TestCase):
 
     def test_explainer_defaults_and_independent_choices(self):
         a = start.start_film('lecture', 'explainer')
-        self.assertEqual(a['style'], 'warm')
-        self.assertIn('style: warm', self.brief('lecture'))
+        self.assertEqual(a['style'], 'shuyu')
+        self.assertIn('style: shuyu', self.brief('lecture'))
         self.assertEqual((a['omega'], a['manim'], a['narration'], a['captions']),
                          ('off', 'auto', 'voiceover', 'on'))
         b = start.start_film('voice-only', 'explainer', omega='off', manim='selected', captions='off')
@@ -57,6 +57,14 @@ class StartTests(unittest.TestCase):
                          ('explainer', 'off', 'selected', 'off'))
         c = start.start_film('action', 'story-animation', manim='off', captions='off')
         self.assertEqual((c['omega'], c['manim'], c['captions']), ('off', 'off', 'off'))
+
+    def test_project_creation_does_not_preload_reference_suggestions(self):
+        result = start.start_film('reference-later', title='唯一性与双曲圆盘')
+        self.assertEqual(result['referenceSuggestions'], 'deferred-until-concrete-focus')
+        direction = (self.root / 'films/reference-later/DIRECTION.md').read_text(encoding='utf-8')
+        self.assertIn('形成简报或脚本', direction)
+        self.assertIn('shuyu learn reference-later --focus', direction)
+        self.assertNotIn('## 参考片段试法', direction)
 
     def test_line_art_is_opt_in_and_independent_of_narration(self):
         for mode in ('explainer', 'story-animation'):
@@ -73,6 +81,16 @@ class StartTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'visual style'):
             start.start_film('invalid-style', style='dark')
         self.assertFalse((self.root / 'films/invalid-style').exists())
+
+    def test_registered_style_alias_resolves_to_canonical_id(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            result = start.start_film('old-style-alias', style='warm')
+        self.assertEqual(result['style'], 'shuyu')
+        self.assertIn('style: shuyu', self.brief('old-style-alias'))
+
+    def test_chinese_style_names_are_accepted_by_project_creation(self):
+        self.assertEqual(start.start_film('named-shuyu', style='\u6570\u8bed\u98ce\u683c')['style'], 'shuyu')
+        self.assertEqual(start.start_film('named-line-art', style='\u9ed1\u767d\u7ebf\u7a3f')['style'], 'line-art')
 
     def test_story_voiceover_requires_explicit_choice_and_captions_stay_optional(self):
         a = start.start_film('narrated-story', 'story-animation', narration='voiceover')
