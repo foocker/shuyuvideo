@@ -32,13 +32,13 @@
 
 ## 作品预览
 
-每张 GIF 都是 8 秒无声片段。点击前三部动图可放大预览，点击其余七部可查看完整 MP4。
+每张 GIF 都是 8 秒无声片段。点击动图可查看完整 MP4。
 
 | 作品 | 动画预览 |
 | --- | --- |
-| **证明看完了，为什么还没懂？**<br>同一行字，为什么有人一眼就能看出图形，有人却要一笔笔画出来？<br>4 分 55 秒 · [黑白线稿示例](style/line-art.md) | [![黑白线稿动画，拓扑组和分析组的笔记本上先后画出同一个环面](public/previews/thurston-understand.gif)](public/previews/thurston-understand.gif) |
-| **一只梨有多弯？**<br>把梨揉成球，三支同向的箭头怎么只剩一支了？<br>5 分钟 · 高斯–博内定理 | [![梨逐渐变成球，三支同向的外法线箭头变成一支](public/previews/gauss-bonnet-pear.gif)](public/previews/gauss-bonnet-pear.gif) |
-| **一滴蜂蜜，怎么算出总曲率？**<br>给竖起的圆环涂上蜂蜜，哪些地方的蜂蜜不会往下流？<br>2 分 52 秒 · 高斯–博内定理的第三个证明 | [![金色蜂蜜沿竖直圆环表面流动，标出最高点和最低点](public/previews/gauss-bonnet-flow.gif)](public/previews/gauss-bonnet-flow.gif) |
+| **证明看完了，为什么还没懂？**<br>同一行字，为什么有人一眼就能看出图形，有人却要一笔笔画出来？<br>4 分 55 秒 · [黑白线稿示例](style/line-art.md) | [![黑白线稿动画，拓扑组和分析组的笔记本上先后画出同一个环面](public/previews/thurston-understand.gif)](public/videos/thurston-understand.mp4?raw=true) |
+| **一只梨有多弯？**<br>把梨揉成球，三支同向的箭头怎么只剩一支了？<br>5 分钟 · 高斯–博内定理 | [![梨逐渐变成球，三支同向的外法线箭头变成一支](public/previews/gauss-bonnet-pear.gif)](public/videos/gauss-bonnet-pear.mp4?raw=true) |
+| **一滴蜂蜜，怎么算出总曲率？**<br>给竖起的圆环涂上蜂蜜，哪些地方的蜂蜜不会往下流？<br>2 分 52 秒 · 高斯–博内定理的第三个证明 | [![金色蜂蜜沿竖直圆环表面流动，标出最高点和最低点](public/previews/gauss-bonnet-flow.gif)](public/videos/gauss-bonnet-flow.mp4?raw=true) |
 | **数学中的光滑，到底是什么意思？**<br>从导数到光滑结构，以四维球问题收尾<br>6 分 57 秒 · [封面：你好光滑](public/covers/smooth-structure-long-cover.jpg) | [![导数作为线性规则的动画预览](public/previews/smooth-structure-long.gif)](public/videos/smooth-structure-long.mp4?raw=true) |
 | **画里的人，怎么走出来了？**<br>《遭遇》：图底关系、镶嵌与三维相遇<br>3 分 05 秒 | [![《遭遇》：人物绕环相遇的动画预览](public/previews/escher-encounter-explainer.gif)](public/videos/escher-encounter-explainer.mp4?raw=true) |
 | **莫比乌斯带**<br>反向接缝、剪切与相扣<br>2 分 48 秒 | [![莫比乌斯带剪切与相扣的动画预览](public/previews/mobius-explainer.gif)](public/videos/mobius-explainer.mp4?raw=true) |
