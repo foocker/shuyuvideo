@@ -50,9 +50,10 @@ def effective_speech_text(line, config):
 
 
 def effective_instruction(line, config):
-    """Optional natural-language direction; only Qwen roles send it to the provider.
+    """Optional natural-language direction; Qwen and Doubao TTS 2.0 roles send it.
 
     Qwen counts each CJK ideograph as two characters against a 100-character limit.
+    Doubao receives the text as additions.context_texts (only the first entry is used).
     """
     value = line.get('instruction', config.get('instruction', ''))
     if not isinstance(value, str):

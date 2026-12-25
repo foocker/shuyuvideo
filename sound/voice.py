@@ -14,7 +14,7 @@ from pathlib import Path
 
 import edge_tts
 from voice_config import effective_instruction, effective_rate, effective_speech_text, restore_word_texts, voice_fingerprint
-from voice_roles import ROLES, read_env, resolve_role, credentials, credential_ready
+from voice_roles import ROLES, read_env, resolve_role, credentials, credential_ready, supports_instruction, instruction_error
 from voice_api import synthesize_api, rate_percent, VoiceAPIError
 from phrasing import selected_take
 
@@ -66,8 +66,8 @@ async def synthesize(line, config, folder, profile=None, env=None):
     spoken = effective_speech_text(line, config)
     instruction = effective_instruction(line, config)
     api = profile and profile['provider'] != 'edge'
-    if instruction and (not api or profile['provider'] != 'qwen'):
-        raise ValueError(f"{line['id']}: instruction requires a Qwen voice role")
+    if instruction and (not api or not supports_instruction(profile)):
+        raise ValueError(f"{line['id']}: {instruction_error(profile)}")
     # A lost API reply may already be billed, so API requests are not retried.
     for attempt in range(1 if api else 3):
         try:
@@ -132,8 +132,8 @@ async def main(film, only, role=None, dry_run=False, sample=False):
             raise ValueError('Line IDs must use letters, digits, underscores or hyphens')
         rate = effective_rate(line, config)
         effective_speech_text(line, config)
-        if effective_instruction(line, config) and (not api or profile['provider'] != 'qwen'):
-            raise ValueError(f"{line['id']}: instruction requires a Qwen voice role")
+        if effective_instruction(line, config) and (not api or not supports_instruction(profile)):
+            raise ValueError(f"{line['id']}: {instruction_error(profile)}")
         if api:
             rate_percent(rate)
         for bad in ('$', '\\', '/', '?', '�'):
@@ -220,8 +220,8 @@ def cli():
     parser.add_argument('--sample', action='store_true', help='synthesize selected lines without replacing the film clock')
     args = parser.parse_intermixed_args()
     if args.list_roles:
-        for role, (label, _, _) in ROLES.items():
-            print(f'{role:20s} {label}')
+        for role, (label, _) in ROLES.items():
+            print(f'{role:24s} {label}')
         return
     if not args.film:
         parser.error('film directory is required unless --list-roles is used')

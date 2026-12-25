@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
 
 from voice_config import spoken_positions
-from voice_roles import credentials
+from voice_roles import credentials, supports_instruction
 
 
 class VoiceAPIError(RuntimeError):
@@ -55,6 +55,11 @@ def request_spec(text, rate, profile, env, instruction=''):
             'speech_rate': percent, 'enable_subtitle': True}}
         if profile.get('model'):
             params['model'] = profile['model']
+        if instruction:
+            if not supports_instruction(profile):
+                raise ValueError('instruction is not supported by this Doubao role')
+            # additions is a JSON string; context_texts is a list and only the first entry is used.
+            params['additions'] = json.dumps({'context_texts': [instruction]}, ensure_ascii=False)
         body = {'user': {'uid': 'shuyu'}, 'req_params': params}
     elif profile['provider'] == 'minimax':
         body = {'model': profile['model'], 'text': text, 'stream': False,
@@ -70,6 +75,8 @@ def request_spec(text, rate, profile, env, instruction=''):
                   'sample_rate': profile['sample_rate'], 'rate': 1 + percent / 100,
                   'word_timestamp_enabled': True}
         if instruction:
+            if not supports_instruction(profile):
+                raise ValueError('instruction is not supported by this Qwen role')
             params['instruction'] = instruction
         body = {'model': profile['model'], 'input': params}
     else:

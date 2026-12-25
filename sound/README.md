@@ -25,19 +25,26 @@
 | `SHUYU_VOICE_ROLE` | 讲解员 |
 | --- | --- |
 | `default` | 当前稿件音色，保持原流程 |
-| `doubao-magnetic` | 豆包磁性解说男声 2.0，优先试听；官方列为抖音／剪映同款 |
-| `doubao-young` | 豆包阳光青年 2.0 |
-| `minimax-gentle` | MiniMax 温润青年 |
-| `minimax-elite` | MiniMax 精英青年 |
 | `qwen-xunan` | Qwen-Audio-3.1-TTS-Plus 许南川，磁性讲述，适合数学讲解 |
 | `qwen-lingxin` | Qwen-Audio-3.1-TTS-Plus 龙安灵心，温柔陪伴 |
 | `qwen-huan` | Qwen-Audio-3.1-TTS-Plus 龙安欢，活泼 |
 | `qwen-fengyue` | Qwen-Audio-3.1-TTS-Plus 龙安风悦，播报 |
-| `doubao-custom` | `.env` 的 `DOUBAO_VOICE_ID`，可填已创建的克隆音色 |
+| `doubao-magnetic` | 豆包磁性解说男声 2.0，优先试听；官方列为抖音／剪映同款 |
+| `doubao-young` | 豆包阳光青年 2.0 |
+| `doubao-gaoleng` | 豆包高冷沉稳 2.0 |
+| `doubao-xiaoming` | 豆包解说小明 2.0 |
+| `doubao-yichen` | 豆包儒雅逸辰 2.0 |
+| `doubao-shenyeboke` | 豆包深夜播客 2.0 |
+| `doubao-yunzhou` | 豆包云舟 2.0 |
+| `minimax-gentle` | MiniMax 温润青年 |
+| `minimax-elite` | MiniMax 精英青年 |
+| `doubao-custom` | `.env` 的 `DOUBAO_VOICE_ID`，可填已创建的克隆音色（默认 ICL 2.0 资源） |
 | `minimax-custom` | `.env` 的 `MINIMAX_VOICE_ID`，可填已创建的克隆音色 |
 | `qwen-custom` | `.env` 的 `QWEN_VOICE_ID`，可填已创建的同模型复刻／设计音色 |
 
-豆包填写 `DOUBAO_API_KEY`，保留 `DOUBAO_RESOURCE_ID=seed-tts-2.0`；旧控制台也可填写 `DOUBAO_APP_ID` 与 `DOUBAO_ACCESS_TOKEN`。MiniMax 填写 `MINIMAX_API_KEY`，默认模型 `speech-2.8-hd`。Qwen 填写 `DASHSCOPE_API_KEY` 与 `QWEN_WORKSPACE_ID`（百炼业务空间 ID，接口地址由 `QWEN_REGION` 默认 `cn-beijing` 拼出，也可用 `QWEN_TTS_URL` 显式覆盖），默认模型 `qwen-audio-3.1-tts-plus`。中国站与全球站账号使用各自的地址，模板中已注明。角色默认取 `.env` 的 `SHUYU_VOICE_ROLE`，命令行 `--role` 可临时覆盖；系统环境变量优先于 `.env`。
+上表对应 `sound/voice_roles.py` 里唯一的 `ROLES` 表：一行一个角色（角色名 → 显示名 + provider 与音色 ID）。增加讲解员只需在表里加一行，角色名沿用 `qwen-<名字>`、`doubao-<名字>` 的写法；配音、试听、`revoice` 都读取同一张表，`--list-roles` 直接打印它。
+
+豆包填写 `DOUBAO_API_KEY`，系统音色保留 `DOUBAO_RESOURCE_ID=seed-tts-2.0`（所有 `doubao-*` 系统音色都是豆包语音合成 2.0 官方音色，`DOUBAO_TTS_URL` 默认官方 SSE 地址）；旧控制台也可填写 `DOUBAO_APP_ID` 与 `DOUBAO_ACCESS_TOKEN`。MiniMax 填写 `MINIMAX_API_KEY`，默认模型 `speech-2.8-hd`。Qwen 填写 `DASHSCOPE_API_KEY` 与 `QWEN_WORKSPACE_ID`（百炼业务空间 ID，接口地址由 `QWEN_REGION` 默认 `cn-beijing` 拼出，也可用 `QWEN_TTS_URL` 显式覆盖），默认模型 `qwen-audio-3.1-tts-plus`。中国站与全球站账号使用各自的地址，模板中已注明。角色默认取 `.env` 的 `SHUYU_VOICE_ROLE`，命令行 `--role` 可临时覆盖；系统环境变量优先于 `.env`。
 
 例如选择豆包磁性解说，在 `.env` 中填写：
 
@@ -76,11 +83,11 @@ DOUBAO_API_KEY=在本地填入密钥
 
 它要求原交付和带输入摘要的混音报告有效，随后把所选 API 角色的每句配音生成到 `assets/voice/roles/<角色>/<指纹>/` 缓存，按现有逐句时间槽自动调整每句语速（整数百分比，`-50%` 至 `+100%`，打印原速／调整后语速与时长，可用 `--max-adjust` 限制每句最多合成次数），再用同一套音效、底乐和混音验收生成新混音，只替换音轨并复制原视频流。输出在 `renders/versions/voice-<角色>-<时间>/`，含视频和 `voice-version.json`（逐句语速、时长、混音与测量结果）。原交付、源码时钟和默认配音缓存都不改动。画面、字幕和动画沿用已验收版本的时间；新角色句内的逐词节奏仍可能与原声不同，因此该版本用于听感对比，正式换讲解员仍按上面的完整流程重定时并重渲染。`--role` 省略时使用 `.env` 的 `SHUYU_VOICE_ROLE`，`default`（Edge）会被拒绝。
 
-Qwen 角色还支持行级或全局 `instruction`：用一句自然语言描述语气、角色或语速，例如 `"instruction": "用平稳清晰的讲解语气，像面对面讲数学，重点处稍作停顿。"`。Qwen 限制 100 字符（每个汉字按 2 字符计），必须单行；该字段只对 `qwen-*` 角色有效，其他角色遇到会直接报错，避免情绪指令被悄悄忽略。`instruction` 计入缓存指纹，改一句的指令只重做该句。`[serious]`、`[laughing]` 这类文本内标签暂不支持，因为返回的字级时间无法与正文逐字对齐；情绪控制先用 `instruction`。
+Qwen 与豆包 TTS 2.0 角色支持行级或全局 `instruction`：用一句自然语言描述语气、角色或语速，例如 `"instruction": "用平稳清晰的讲解语气，像面对面讲数学，重点处稍作停顿。"`。限制 100 字符（每个汉字按 2 字符计），必须单行。Qwen 通过 `input.instruction` 发送；豆包通过 `req_params.additions` 这个 JSON 字符串发送 `{"context_texts": [instruction]}`（文档说明仅第一个元素生效，接口不另计费）。MiniMax 等不支持的角色遇到该字段会直接报错，避免情绪指令被悄悄忽略。`instruction` 计入缓存指纹，改一句的指令只重做该句。`[serious]`、`[laughing]` 这类文本内标签暂不支持，因为返回的字级时间无法与正文逐字对齐；情绪控制先用 `instruction`。豆包语音指令适用于 2.0 音色；是否需要配合 `seed-tts-2.0-expressive` 表现力增强模型，官方文档未写明，按实际试听结果为准。
 
 豆包读取 SSE 的原生词时间，MiniMax 请求 `subtitle_type=word` 并立即下载字幕，Qwen 通过 SSE 的 `word_timestamp_enabled` 返回 `output.sentence.words` 字级时间（毫秒换算为秒，按句累积返回，取每句最后一次完整列表）；不会把句时间均摊为词时间。缺少词时间、文本不匹配或流未正常结束时不发布该句，不自动切回默认音色，也不自动重试付费请求。通过验证的片段可在下次运行复用。WAV 使用提供商原始 PCM，混音时统一到影片采样率。
 
-自定义角色只负责调用已有音色。先在提供商平台创建自己的克隆音色，再填 ID；豆包克隆还需改为账号对应的 `seed-icl-2.0` 资源，可按需要填 `DOUBAO_MODEL`。本工具不会自动上传录音或申请克隆。
+自定义角色只负责调用已有音色。先在提供商平台创建自己的克隆音色，再填 ID；`doubao-custom` 默认使用 `seed-icl-2.0` 资源（若 `.env` 里显式写了 `DOUBAO_RESOURCE_ID` 则以后者为准，克隆需为 `seed-icl-2.0`／`seed-icl-2.0-concurr`），并可按需要填 `DOUBAO_MODEL`（如 `seed-tts-2.0-expressive`）。本工具不会自动上传录音或申请克隆。
 
 接口依据：[豆包 HTTP SSE](https://www.volcengine.com/docs/6561/1598757)、[豆包音色](https://www.volcengine.com/docs/6561/1257544)、[MiniMax 合成](https://platform.minimax.cn/docs/api-reference/speech-t2a-http)、[MiniMax 音色](https://platform.minimax.cn/docs/faq/system-voice-id)、[Qwen-Audio-TTS HTTP API](https://help.aliyun.com/zh/model-studio/qwen-audio-tts-http-api)、[Qwen 音色列表](https://help.aliyun.com/zh/model-studio/qwen-audio-tts-voice-list)、[Qwen-Audio-3.1-TTS-Plus 模型页](https://help.aliyun.com/zh/model-studio/qwen-audio-3-1-tts-plus)。适配已做模拟响应与流程测试；填入有效凭证前，尚未验证真实账号权限或音色听感。
 

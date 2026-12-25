@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'sound'))
 import voice
 import voice_api as api
 from voice_config import voice_fingerprint, restore_word_texts
-from voice_roles import read_env, resolve_role, credentials
+from voice_roles import read_env, resolve_role, credentials, ROLES, supports_instruction
 from audio_state import validate_voice
 
 SECRET = 'test-secret-never-persist'
@@ -100,6 +100,34 @@ class RoleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'HTTPS'):
             resolve_role({}, 'minimax-gentle', {'MINIMAX_TTS_URL': 'https://host/path?api_key=secret'})
 
+    def test_doubao_system_voices_clone_defaults_and_model_override(self):
+        # Every doubao-* system role is a TTS 2.0 voice on the seed-tts-2.0 resource.
+        for role in ROLES:
+            if role.startswith('doubao-') and role != 'doubao-custom':
+                profile = resolve_role({}, role, ENV)
+                self.assertEqual(profile['provider'], 'doubao')
+                self.assertEqual(profile['resource_id'], 'seed-tts-2.0')
+                self.assertEqual(profile['sample_rate'], 24000)
+                self.assertEqual(profile['endpoint'], 'https://openspeech.bytedance.com/api/v3/tts/unidirectional/sse')
+                self.assertTrue(profile['voice'].endswith('_uranus_bigtts'))
+                self.assertTrue(supports_instruction(profile))
+        self.assertEqual(resolve_role({}, 'doubao-gaoleng', ENV)['voice'], 'zh_male_gaolengchenwen_uranus_bigtts')
+        self.assertEqual(resolve_role({}, 'doubao-yunzhou', ENV)['voice'], 'zh_male_m191_uranus_bigtts')
+        # Explicit DOUBAO_RESOURCE_ID still wins over the row default.
+        self.assertEqual(resolve_role({}, 'doubao-magnetic', {**ENV, 'DOUBAO_RESOURCE_ID': 'seed-tts-2.0-concurr'})
+                         ['resource_id'], 'seed-tts-2.0-concurr')
+        # A clone takes DOUBAO_VOICE_ID and defaults to the ICL 2.0 resource; no upload happens here.
+        clone = resolve_role({}, 'doubao-custom', {**ENV, 'DOUBAO_VOICE_ID': 'S_clone1', 'DOUBAO_MODEL': 'seed-tts-2.0-expressive'})
+        self.assertEqual((clone['voice'], clone['resource_id'], clone['model']),
+                         ('S_clone1', 'seed-icl-2.0', 'seed-tts-2.0-expressive'))
+        self.assertTrue(supports_instruction(clone))
+        with self.assertRaisesRegex(ValueError, 'DOUBAO_MODEL'):
+            resolve_role({}, 'doubao-custom', {**ENV, 'DOUBAO_VOICE_ID': 'S_clone1', 'DOUBAO_MODEL': 'seed-tts-2.0-expressive',
+                                               'DOUBAO_RESOURCE_ID': 'seed-tts-2.0'})
+        # Minimax roles reject instruction; Edge ignores it like before.
+        self.assertFalse(supports_instruction(resolve_role({}, 'minimax-gentle', ENV)))
+        self.assertTrue(supports_instruction(resolve_role({'voice': 'v'}, 'default', ENV)))
+
 
 class ProtocolTests(unittest.TestCase):
     def test_request_contracts_use_word_subtitles_and_native_rates(self):
@@ -158,6 +186,21 @@ class ProtocolTests(unittest.TestCase):
         self.assertNotIn(SECRET, req.data.decode())
         plain = json.loads(api.request_spec('旋转。', '+0%', profile, ENV).data)
         self.assertNotIn('instruction', plain['input'])
+
+    def test_doubao_instruction_uses_additions_context_texts_json_string(self):
+        profile = resolve_role({}, 'doubao-magnetic', ENV)
+        req = api.request_spec('五重旋转。', '+10%', profile, ENV, instruction='用平稳清晰的讲解语气。')
+        data = json.loads(req.data)
+        params = data['req_params']
+        self.assertEqual(params['speaker'], 'zh_male_cixingjieshuonan_uranus_bigtts')
+        self.assertEqual(req.get_header('X-api-resource-id'), 'seed-tts-2.0')
+        self.assertIsInstance(params['additions'], str)
+        self.assertEqual(json.loads(params['additions']), {'context_texts': ['用平稳清晰的讲解语气。']})
+        self.assertEqual(params['audio_params']['format'], 'pcm')
+        self.assertTrue(params['audio_params']['enable_subtitle'])
+        self.assertNotIn(SECRET, req.data.decode())
+        plain = json.loads(api.request_spec('旋转。', '+0%', profile, ENV).data)['req_params']
+        self.assertNotIn('additions', plain)
 
     def test_qwen_cumulative_sentence_words_replace_and_convert_ms(self):
         pcm = b'\0\0' * 24000
@@ -369,9 +412,30 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(generate.call_args.kwargs.get('instruction'), '轻快一些')
         with patch.object(voice, 'read_env', return_value={**ENV, 'SHUYU_VOICE_ROLE': 'minimax-gentle'}), \
                 patch.object(voice, 'synthesize_api') as generate:
-            with self.assertRaisesRegex(ValueError, 'Qwen voice role'):
+            with self.assertRaisesRegex(ValueError, 'Qwen or Doubao TTS 2.0 role'):
                 asyncio.run(voice.main(self.film, set()))
             generate.assert_not_called()
+
+    def test_doubao_role_accepts_instruction_and_forwards_it(self):
+        settings = {**ENV, 'SHUYU_VOICE_ROLE': 'doubao-magnetic'}
+        config = {'voice': 'zh-CN-YunxiNeural', 'lines': [
+            {'id': 'a', 'text': '前', 'instruction': '像面对面讲数学'}, {'id': 'b', 'text': '后'}]}
+        (self.film / 'narration.json').write_text(json.dumps(config, ensure_ascii=False), encoding='utf-8')
+        clock = self.film / 'voice-timings.json'
+        with patch.object(voice, 'read_env', return_value=settings), \
+                patch.object(voice, 'synthesize_api', side_effect=self.generate) as generate, \
+                redirect_stdout(io.StringIO()):
+            asyncio.run(voice.main(self.film, set()))
+            self.assertEqual(generate.call_count, 2)
+            self.assertEqual(generate.call_args_list[0].kwargs.get('instruction'), '像面对面讲数学')
+            self.assertNotIn('instruction', generate.call_args_list[1].kwargs)
+            result = json.loads(clock.read_text(encoding='utf-8'))
+            validate_voice(self.film, result)
+            take = json.loads((self.film / result['lines'][0]['file']).with_suffix('.json').read_text(encoding='utf-8'))
+            self.assertEqual(take['instruction'], '像面对面讲数学')
+            self.assertEqual(result['voiceProfile']['role'], 'doubao-magnetic')
+            asyncio.run(voice.main(self.film, set()))
+            self.assertEqual(generate.call_count, 2)
 
     def test_failure_and_partial_role_change_preserve_existing_film(self):
         clock = self.film / 'voice-timings.json'
