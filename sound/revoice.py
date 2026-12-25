@@ -118,7 +118,7 @@ def revoice(project, role=None, max_adjust=4):
     env = read_env()
     profile = resolve_role(config, role, env)
     if profile['provider'] == 'edge':
-        raise ValueError('revoice needs an API narrator role; the default Edge narrator is the film itself')
+        raise ValueError('revoice needs an API narrator role; use sound/voice.py --role edge for the manuscript voice')
     credentials(profile, env)
     source_lines = config['lines']
     rows = base['lines']

@@ -20,11 +20,12 @@
 
 ## 讲解员角色与 API 配音
 
-默认角色仍是稿件中的 Edge TTS 音色，五次方程影片为云希 `zh-CN-YunxiNeural`。API 角色是可选项，配置统一放在工作区根 `tools/shuyuvideo/.env`；首次使用可从 [.env.example](../.env.example) 复制。`.env` 已加入 Git 忽略和公共构建包排除规则，密钥不写入稿件、缓存或时钟。
+默认讲解员是 Qwen 许南川。`--role default` 与 `--role qwen-xunan` 共用配音缓存。需要沿用稿件中的 Edge 音色时使用 `--role edge`。配置统一放在工作区根 `tools/shuyuvideo/.env`；首次使用可从 [.env.example](../.env.example) 复制。`.env` 已加入 Git 忽略和公共构建包排除规则，密钥不写入稿件、缓存或时钟。
 
 | `SHUYU_VOICE_ROLE` | 讲解员 |
 | --- | --- |
-| `default` | 当前稿件音色，保持原流程 |
+| `default` | Qwen 许南川，等同于 `qwen-xunan` |
+| `edge` | 使用当前稿件中的 Edge 音色 |
 | `qwen-xunan` | Qwen-Audio-3.1-TTS-Plus 许南川，磁性讲述，适合数学讲解 |
 | `qwen-lingxin` | Qwen-Audio-3.1-TTS-Plus 龙安灵心，温柔陪伴 |
 | `qwen-huan` | Qwen-Audio-3.1-TTS-Plus 龙安欢，活泼 |
@@ -69,7 +70,7 @@ DOUBAO_API_KEY=在本地填入密钥
 .\shuyu.ps1 exec sound/voice.py films/quintic-explainer --role default
 ```
 
-试听命令打印每句音频路径。API 音频保存在 `assets/voice/roles/<角色>/<指纹>/`，不同角色、模型及改稿各自缓存；默认角色继续复用原 MP3。改 `.env` 只决定下一次配音，已经生成的 `voice-timings.json` 冻结实际角色，后续混音／渲染不受 `.env` 切换影响。只换一部分句子时，其余句子也必须已有同一角色和配置的缓存，否则先用 `--sample` 试听，或生成整片。
+试听命令打印每句音频路径。API 音频保存在 `assets/voice/roles/<角色>/<指纹>/`，不同角色、模型及改稿各自缓存；`edge` 继续复用原 MP3。改 `.env` 只决定下一次配音，已经生成的 `voice-timings.json` 冻结实际角色，后续混音／渲染不受 `.env` 切换影响。只换一部分句子时，其余句子也必须已有同一角色和配置的缓存，否则先用 `--sample` 试听，或生成整片。
 
 整片配音完成后，必须按作品 README 重建 Manim、画面、字幕、音效锚点及混音，再渲染。换音色不只是替换音频文件，因为句长和停顿会变化。每句 `rate`、`speechText`、`pronunciations` 继续生效；API 语速支持 `-50%` 至 `+100%`，`+10%` 对应 MiniMax 的 `1.1` 和豆包的 `10`（Qwen 的 `rate` 为 `0.5`–`2.0`，同样按 `1 + 百分比` 换算）。
 
@@ -81,7 +82,7 @@ DOUBAO_API_KEY=在本地填入密钥
 .\shuyu.ps1 revoice gauss-bonnet-excess --role qwen-xunan
 ```
 
-它要求原交付和带输入摘要的混音报告有效，随后把所选 API 角色的每句配音生成到 `assets/voice/roles/<角色>/<指纹>/` 缓存，按现有逐句时间槽自动调整每句语速（整数百分比，`-50%` 至 `+100%`，打印原速／调整后语速与时长，可用 `--max-adjust` 限制每句最多合成次数），再用同一套音效、底乐和混音验收生成新混音，只替换音轨并复制原视频流。输出在 `renders/versions/voice-<角色>-<时间>/`，含视频和 `voice-version.json`（逐句语速、时长、混音与测量结果）。原交付、源码时钟和默认配音缓存都不改动。画面、字幕和动画沿用已验收版本的时间；新角色句内的逐词节奏仍可能与原声不同，因此该版本用于听感对比，正式换讲解员仍按上面的完整流程重定时并重渲染。`--role` 省略时使用 `.env` 的 `SHUYU_VOICE_ROLE`，`default`（Edge）会被拒绝。
+它要求原交付和带输入摘要的混音报告有效，随后把所选 API 角色的每句配音生成到 `assets/voice/roles/<角色>/<指纹>/` 缓存，按现有逐句时间槽自动调整每句语速（整数百分比，`-50%` 至 `+100%`，打印原速／调整后语速与时长，可用 `--max-adjust` 限制每句最多合成次数），再用同一套音效、底乐和混音验收生成新混音，只替换音轨并复制原视频流。输出在 `renders/versions/voice-<角色>-<时间>/`，含视频和 `voice-version.json`（逐句语速、时长、混音与测量结果）。原交付、源码时钟和默认配音缓存都不改动。画面、字幕和动画沿用已验收版本的时间；新角色句内的逐词节奏仍可能与原声不同，因此该版本用于听感对比，正式换讲解员仍按上面的完整流程重定时并重渲染。`--role` 省略时使用 `.env` 的 `SHUYU_VOICE_ROLE`，`edge` 不支持换声对比。
 
 Qwen 与豆包 TTS 2.0 角色支持行级或全局 `instruction`：用一句自然语言描述语气、角色或语速，例如 `"instruction": "用平稳清晰的讲解语气，像面对面讲数学，重点处稍作停顿。"`。限制 100 字符（每个汉字按 2 字符计），必须单行。Qwen 通过 `input.instruction` 发送；豆包通过 `req_params.additions` 这个 JSON 字符串发送 `{"context_texts": [instruction]}`（文档说明仅第一个元素生效，接口不另计费）。MiniMax 等不支持的角色遇到该字段会直接报错，避免情绪指令被悄悄忽略。`instruction` 计入缓存指纹，改一句的指令只重做该句。`[serious]`、`[laughing]` 这类文本内标签暂不支持，因为返回的字级时间无法与正文逐字对齐；情绪控制先用 `instruction`。豆包语音指令适用于 2.0 音色；是否需要配合 `seed-tts-2.0-expressive` 表现力增强模型，官方文档未写明，按实际试听结果为准。
 
@@ -103,7 +104,7 @@ Qwen 与豆包 TTS 2.0 角色支持行级或全局 `instruction`：用一句自�
 .\shuyu.ps1 listen quintic-explainer h02b q04 r02 m02 f05 --context 1
 ```
 
-入口在 `output/<项目>/reports/voice-review/index.html`。默认 Edge 的新试听文件以指纹保存，后续正式配音在配置相同时直接采用对应试听文件。每次复听记录具体术语、断句或重音是否采用。 [参考片段复盘](../docs/REFERENCE-REVIEW.md)
+入口在 `output/<项目>/reports/voice-review/index.html`。Edge 的新试听文件以指纹保存，后续正式配音在配置相同时直接采用对应试听文件。每次复听记录具体术语、断句或重音是否采用。 [参考片段复盘](../docs/REFERENCE-REVIEW.md)
 
 ## 词间连读
 

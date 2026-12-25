@@ -53,8 +53,9 @@ SEED_ICL_RESOURCE = 'seed-icl-2.0'
 # A person's role name is the provider prefix plus the surname given explicitly
 # (qwen-xunan, doubao-magnetic ...), never derived from the vendor voice ID, so
 # stable role names survive a vendor renaming its IDs. Adding a voice is one row.
+DEFAULT_ROLE = 'qwen-xunan'
 ROLES = {
-    'default': ('当前讲解员（稿件中的 Edge 音色）', {'provider': 'edge', 'voice': None}),
+    'edge': ('Edge · 使用稿件中的音色', {'provider': 'edge', 'voice': None}),
     **_qwen('xunan', 'Qwen · 许南川（磁性讲述）', 'xunanchuan_v3.1'),
     **_qwen('lingxin', 'Qwen · 龙安灵心（温柔陪伴）', 'longanlingxin_v3.1'),
     **_qwen('huan', 'Qwen · 龙安欢（活泼）', 'longanhuan_v3.1'),
@@ -72,6 +73,9 @@ ROLES = {
     **_custom('minimax-custom', 'MiniMax · 自定义／克隆音色', 'minimax'),
     **_custom('qwen-custom', 'Qwen · 自定义／复刻音色', 'qwen', allow_instruction=True),
 }
+
+
+ROLES['default'] = ('默认 · ' + ROLES[DEFAULT_ROLE][0], ROLES[DEFAULT_ROLE][1])
 
 
 def _default_voice_id(entry, env):
@@ -110,6 +114,8 @@ def read_env(path=ENV_FILE, environ=None):
 def resolve_role(config, role=None, env=None):
     env = read_env() if env is None else env
     role = role or env.get('SHUYU_VOICE_ROLE') or 'default'
+    if role == 'default':
+        role = DEFAULT_ROLE
     if role not in ROLES:
         raise ValueError('Unknown voice role; use --list-roles')
     _, entry = ROLES[role]
@@ -121,7 +127,7 @@ def resolve_role(config, role=None, env=None):
     if provider == 'edge':
         profile['voice'] = config.get('voice', '')
         if not profile['voice']:
-            raise ValueError('narration.json must name the default Edge voice')
+            raise ValueError('narration.json must name an Edge voice for --role edge')
         return profile
     voice_id = _default_voice_id(entry, env)
     if not voice_id:

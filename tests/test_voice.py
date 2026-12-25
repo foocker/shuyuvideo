@@ -19,7 +19,7 @@ class VoiceRateTests(unittest.TestCase):
                 yield {'type': 'WordBoundary', 'text': '定义', 'offset': 1000000, 'duration': 2000000}
 
         with tempfile.TemporaryDirectory() as tmp, \
-                patch.object(voice, 'read_env', return_value={}), \
+                patch.object(voice, 'read_env', return_value={'SHUYU_VOICE_ROLE': 'edge'}), \
                 patch.object(voice.edge_tts, 'Communicate', return_value=Request()) as provider, \
                 patch.object(voice, 'probe_duration', return_value=1.2):
             film = Path(tmp)

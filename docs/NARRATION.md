@@ -1,6 +1,6 @@
 # 口播稿规范
 
-讲解员默认使用稿件中的音色，也可在 `tools/shuyuvideo/.env` 选择 Qwen、豆包、MiniMax 等 API 角色（角色名见 `sound/voice.py --list-roles`）；音色、凭证、短句试听和切换流程见[讲解员角色](../sound/README.md#讲解员角色与-api-配音)。密钥不放入稿件。更换角色后须重新生成真实词时间及依赖的动画、字幕与混音；只想按现有成片时间对比另一个角色时，可用 `shuyu revoice <项目> --role <角色>` 生成口播版本，原交付不动。
+讲解员默认使用 Qwen 许南川（`default` 与 `qwen-xunan` 等效）。`--role edge` 使用稿件指定的 Edge 音色。也可在 `tools/shuyuvideo/.env` 选择 Qwen、豆包、MiniMax 等 API 角色（角色名见 `sound/voice.py --list-roles`）；音色、凭证、短句试听和切换流程见[讲解员角色](../sound/README.md#讲解员角色与-api-配音)。密钥不放入稿件。更换角色后须重新生成真实词时间及依赖的动画、字幕与混音；只想按现有成片时间对比另一个角色时，可用 `shuyu revoice <项目> --role <角色>` 生成口播版本，原交付不动。
 
 讲解模式由口播稿决定全片的节奏。写稿与改稿先读 [口播写作模块](../writing/SKILL.md)：先确定理解过程与画面承担的解释，写好自然段，再生成配音，最后按配音的实际时间实现画面。
 

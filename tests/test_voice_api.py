@@ -40,9 +40,23 @@ class RoleTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'line 1: unmatched quote'):
                 read_env(path, {})
 
-    def test_default_is_manuscript_voice_and_legacy_fingerprint(self):
+    def test_default_is_xunan_and_shares_its_cache(self):
+        config = {'voice': 'zh-CN-YunxiNeural', 'rate': '+5%'}
+        line = {'text': '瞬时速度'}
+        expected = resolve_role(config, 'qwen-xunan', ENV)
+        self.assertEqual(expected['voice'], 'xunanchuan_v3.1')
+        for role, setting in [(None, ''), (None, 'default'), ('default', 'edge')]:
+            with self.subTest(role=role, setting=setting):
+                profile = resolve_role(config, role, {**ENV, 'SHUYU_VOICE_ROLE': setting})
+                self.assertEqual(profile, expected)
+                self.assertEqual(voice_fingerprint(line, config, profile),
+                                 voice_fingerprint(line, config, expected))
+        self.assertEqual(resolve_role({}, env=ENV), expected)
+        self.assertEqual(resolve_role(config, env={**ENV, 'SHUYU_VOICE_ROLE': 'edge'})['provider'], 'edge')
+
+    def test_edge_is_manuscript_voice_and_legacy_fingerprint(self):
         line, config = {'text': '原声'}, {'voice': 'zh-CN-YunxiNeural', 'rate': '+10%'}
-        profile = resolve_role(config, env={})
+        profile = resolve_role(config, 'edge', env={})
         expected = hashlib.sha256(json.dumps(['原声', config['voice'], '+10%'], ensure_ascii=False).encode()).hexdigest()
         self.assertEqual(profile['provider'], 'edge')
         self.assertEqual(voice_fingerprint(line, config, profile), expected)

@@ -118,13 +118,13 @@ class RevoiceTests(unittest.TestCase):
         self.assertEqual(report['mix']['status'], 'passed')
         validate_mix_state(self.film)
 
-    def test_default_edge_role_is_rejected(self):
+    def test_explicit_edge_role_is_rejected(self):
         delivery = {'video': {'sha256': file_hash(self.movie)}, 'measurements': {'introSeconds': 0, 'fps': 30}}
         with patch.object(revoice, 'paths', return_value={'source': self.film, 'movie': self.movie}), \
              patch.object(revoice, 'check_delivery', return_value=delivery), \
              patch.object(revoice, 'read_env', return_value=ENV):
             with self.assertRaisesRegex(ValueError, 'API narrator role'):
-                revoice.revoice('test', 'default')
+                revoice.revoice('test', 'edge')
 
     def test_unfit_line_reports_the_slot(self):
         delivery = {'video': {'sha256': file_hash(self.movie)}, 'measurements': {'introSeconds': 0, 'fps': 30}}
