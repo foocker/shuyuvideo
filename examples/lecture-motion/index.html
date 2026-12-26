@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>手、眼睛和粉笔 · 数语动作试镜</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f3ee;color:#172d2d;font:15px/1.6 "Microsoft YaHei",sans-serif}main{width:min(96%,1340px);margin:18px auto}
+header,nav,.tools,.rail{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:17px}h1{font:700 31px SimSun,serif;margin:0}a,small{color:#1e6860}small{letter-spacing:2px}
+button,select,textarea{border:1px solid #bbc8c4;font:inherit;background:transparent;color:inherit;padding:6px 12px;border-radius:5px;cursor:pointer}button:hover{background:#dfede7}button.active,#play{background:#145950;color:white}
+nav{border-bottom:1px solid #c7cfca;padding-bottom:13px;margin-bottom:16px}.tools{margin:10px 0}.rail{flex-wrap:nowrap;background:#172325;color:white;padding:9px 14px;font:13px Consolas,monospace}.rail input{flex:1;min-width:40px;accent-color:#67dfcc}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px}canvas{width:100%;display:block;background:#070707;cursor:pointer}aside p{margin:9px 0 15px}h2{font:700 24px SimSun,serif;margin:6px 0}
+textarea{width:100%;font:16px/1.7 Consolas,monospace;cursor:text;background:white}#error{color:#a13516}#editor{border-top:1px solid #cbceca;padding-top:8px}#editor select{width:100%}#extra{color:#566}input[type=checkbox]{accent-color:#167365}footer{border-top:1px solid #c7cfca;padding:14px 0;font-size:13px;color:#50615c;margin-top:12px}button:disabled{opacity:.5}
+@media(max-width:880px){.layout{grid-template-columns:1fr;gap:8px}main{width:94%}button,select{padding:5px 7px}h1{font-size:26px}nav{gap:5px}header{margin-bottom:11px}}
+</style></head><body><main>
+<header><div><small>数语　·　黑白线稿试镜</small><h1>手、眼睛和粉笔</h1></div><a href="README.md">动作接口与使用范围 ↗</a></header>
+<nav id="nav"></nav>
+<div class="layout"><div><canvas id="canvas" width="1280" height="720" aria-label="动作试镜"></canvas>
+<div class="rail"><span id="at"></span><input id="time" type="range" min="0" step="0.001" aria-label="定位时间"><span id="total"></span></div>
+<div class="tools"><button id="play">播放</button><button id="again">从头播放</button><button id="minus">−1 帧</button><button id="plus">+1 帧</button><select id="speed" aria-label="倍速"><option>1×</option><option>0.5×</option><option>0.25×</option></select><label><input type="checkbox" id="loop" checked>循环</label><button id="sound" hidden>落点音效关</button></div></div>
+<aside><small id="source"></small><h2 id="name"></h2><p id="hint"></p>
+<div id="editor"><div class="tools"><select id="actor" aria-label="角色"><option value="waves">卷发讲师</option><option value="bun">束发讲师</option></select>
+<select id="formula" aria-label="板书内容"><option value="0">欧拉方程</option><option value="1">直线运动与恒质量动力学</option><option value="2">勾股算例</option></select></div>
+<textarea id="tex" aria-label="TeX 公式" rows="3" spellcheck="false"></textarea><div id="error" role="alert"></div>
+<div class="tools"><button id="apply">试写公式</button><label><input id="guide" type="checkbox">看笔尖和关节</label></div>
+<span id="extra">每行一式，最多三行。仅首行逐笔书写。支持部分 TeX 命令和字符，未支持的写法会提示。</span></div>
+</aside></div>
+<footer>本地动作练习 · 原创参数化人物 · 逐帧步进按 60 帧每秒计算 · 角色与时间均可独立替换</footer>
+</main>
+<script src="../../node_modules/gsap/dist/gsap.min.js"></script><script src="../../node_modules/gsap/dist/MotionPathPlugin.min.js"></script>
+<script src="../../node_modules/gsap/dist/MorphSVGPlugin.min.js"></script><script src="../../node_modules/kontra/kontra.min.js"></script>
+<script src="../../motion/runtime/line-art.js"></script><script src="../../motion/runtime/sprite-rig.js"></script>
+<script src="../../character/math-actor/math-model.js"></script><script src="../../character/math-actor/math-skin.js"></script><script src="../../character/line-actor/lecturer.js"></script>
+<script src="../../motion/runtime/lecture-motion.js"></script><script src="land.js"></script>
+<script src="../../character/line-actor/board-actor.js"></script>
+<script src="stage.js"></script><script src="controls.js"></script></body></html>

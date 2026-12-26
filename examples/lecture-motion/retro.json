@@ -1,0 +1,76 @@
+{
+  "schema": "shuyu-retro/v1",
+  "project": "lecture-motion",
+  "date": "2026-12-26",
+  "duration": 49.3,
+  "referenceTrials": [
+    {
+      "lesson": "chalkboard",
+      "axis": "visual",
+      "source": "《数学漫步之旅》第二季 09《旋转体运动》",
+      "referenceAt": [
+        260.4,
+        265.6
+      ],
+      "observation": "一只手留在背后，另一手在分数上下移动，撤手后切到全板。",
+      "change": "旧版左拳露到身体外，袖口与手腕断开。按原片跟踪的头部横移、躯干倾角和握持方向重新定时。背面左前臂横过腰背，拇指覆盖弯曲的食指。用 GSAP MorphSVG 整体改变右袖外形和折痕，Kontra 持笔手绕粉笔尖转动。",
+      "at": [
+        0,
+        7.6
+      ],
+      "evidence": "两种角色共 3170 帧，1918 个落笔样本的贴图尖端与笔画末端重合，另检查左拳像素、两层合成与倒序定位。见 output/lecture-motion/reports/board-hands.jpg 和 checks.json。用户复看后认可板书动作有改进。手指握姿固定，尚未验证不同体型。",
+      "outcome": "worked"
+    },
+    {
+      "lesson": "weightless",
+      "axis": "visual",
+      "source": "《数学漫步之旅》第二季 09《旋转体运动》",
+      "referenceAt": [
+        186,
+        194
+      ],
+      "observation": "身体缓转，空手松下，双膝先后展开，鞋尖逐渐换向。",
+      "change": "单独设定屈髋时差、腕角、转体和两条腿的运动。",
+      "at": [
+        7.6,
+        16.2
+      ],
+      "evidence": "output/lecture-motion/reports/ 516 帧检查中踝点间距最小约 67 像素，骨长保持，流畅性等待人工复看。",
+      "outcome": "worked"
+    },
+    {
+      "lesson": "eye-handoff",
+      "axis": "visual",
+      "source": "《数学漫步之旅》第二季 09《旋转体运动》",
+      "referenceAt": [
+        193.4,
+        209
+      ],
+      "observation": "年份跨镜落下，面部保留眨眼，眼睛转向左侧的陀螺，人物随后虚化。",
+      "change": "压缩年份与视线之间的等待，脸在桌沿后向左看。",
+      "at": [
+        16.2,
+        23.8
+      ],
+      "evidence": "output/lecture-motion/reports/ 帧图中瞳孔偏转、陀螺进入和脸虚化依次出现，音效未试听。",
+      "outcome": "worked"
+    },
+    {
+      "lesson": "route-stops",
+      "axis": "visual",
+      "source": "《数学漫步之旅》第二季 09《旋转体运动》",
+      "referenceAt": [
+        392,
+        405
+      ],
+      "observation": "同一地点出现两个年份，往返弧线可分，最后的线索指向论文。",
+      "change": "求学路线保留原站点和往返弧线。力矩改成独立的单杆受力图，用三角形标 O、菱形标 G，移去路线节点后再沿杆移动 O 到 G。",
+      "at": [
+        23.8,
+        49.3
+      ],
+      "evidence": "output/lecture-motion/reports/ 5 个地图站点坐标通过。单杆示意使用三角形 O 和菱形 G，支点沿杆单调移动到质心，关键帧见 moment-stages.jpg。尚无迁移到新片的观众数据。",
+      "outcome": "worked"
+    }
+  ]
+}

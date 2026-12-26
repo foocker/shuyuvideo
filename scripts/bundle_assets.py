@@ -6,6 +6,7 @@ NPM = REPO / 'node_modules'
 FILES = {
     'vendor/gsap.min.js': NPM / 'gsap/dist/gsap.min.js',
     'vendor/MotionPathPlugin.min.js': NPM / 'gsap/dist/MotionPathPlugin.min.js',
+    'vendor/MorphSVGPlugin.min.js': NPM / 'gsap/dist/MorphSVGPlugin.min.js',
     'vendor/kontra.min.js': NPM / 'kontra/kontra.min.js',
     'vendor/KONTRA-LICENSE.txt': NPM / 'kontra/LICENSE',
     'vendor/katex/katex.min.js': NPM / 'katex/dist/katex.min.js',
@@ -17,6 +18,9 @@ FILES = {
     'lib/construction.js': REPO / 'motion/runtime/construction.js',
     'lib/travel.js': REPO / 'motion/runtime/travel.js',
     'lib/footsteps.js': REPO / 'motion/runtime/footsteps.js',
+    'lib/lecture-motion.js': REPO / 'motion/runtime/lecture-motion.js',
+    'lib/board-actor.js': REPO / 'character/line-actor/board-actor.js',
+    'lib/lecturer.js': REPO / 'character/line-actor/lecturer.js',
     'lib/line-art.js': REPO / 'motion/runtime/line-art.js',
     'lib/line-actor.js': REPO / 'character/line-actor/line-actor.js',
     'lib/illustrator.js': REPO / 'character/line-actor/illustrator.js',

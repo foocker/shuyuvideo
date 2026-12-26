@@ -297,5 +297,93 @@
     "action": "从一个可以走过、数过或拆开的场地开始。让角色或视线沿路遇见数学对象，选一个作为下一次操作的支点或量具。",
     "check": "拿掉这件景物，后面的构造会缺哪一步？若没有影响，就把它退到背景。",
     "referenceId": "math-walk-s02e03-setting"
+  },
+  "chalkboard": {
+    "keywords": [
+      "黑板板书",
+      "书写方程",
+      "粉笔",
+      "板书",
+      "黑板写"
+    ],
+    "reference": "S02E09 · N05 · 04:20.4–04:25.6",
+    "referenceAt": [
+      260.4,
+      265.6
+    ],
+    "observation": "一只手留在背后，另一手在分数上下移动，撤手后切到全板。",
+    "title": "背身写第一行，撤笔后切完整板面",
+    "action": "用 ShuyuLecture.chalk 记录笔画，ShuyuBoardActor 以粉笔尖为握持手的锚点。躯干沿整行移动，左拳贴后腰，右袖随屈伸改变褶线。只在省略重复项时切全板。",
+    "check": "背面左前臂能否从肘沿到后腰的拳头？拇指与食指的压握、袖口和笔尖是否接实？提笔是否连线？换人后能否够到？最后一行有新推理时是否另作解释？",
+    "referenceId": "math-walk-s02e09-chalkboard",
+    "implementationExamples": [
+      "examples/lecture-motion"
+    ]
+  },
+  "weightless": {
+    "keywords": [
+      "失重",
+      "悬浮动作",
+      "悬浮",
+      "脚尖漂移"
+    ],
+    "reference": "S02E09 · N03 · 03:06–03:14",
+    "referenceAt": [
+      186,
+      194
+    ],
+    "observation": "身体缓转，空手松下，双膝先后展开，鞋尖逐渐换向。",
+    "title": "失重时错开躯干、腕部和双脚",
+    "action": "用 ShuyuLecture.drift 分别安排屈髋、屈膝与踝角，鞋底解除地面支撑，保持前后脚可分。",
+    "check": "倒序重看两腿交会点。去掉星空后还能否读出无支撑？",
+    "referenceId": "math-walk-s02e09-weightless",
+    "implementationExamples": [
+      "examples/lecture-motion"
+    ]
+  },
+  "eye-handoff": {
+    "keywords": [
+      "视线交接",
+      "眼神交接",
+      "转眼",
+      "年份落下",
+      "目光转移"
+    ],
+    "reference": "S02E09 · N04 · 03:13.4–03:29",
+    "referenceAt": [
+      193.4,
+      209
+    ],
+    "observation": "年份跨镜落下，面部保留眨眼，眼睛转向左侧的陀螺，人物随后虚化。",
+    "title": "把目光交给进入画面的物体",
+    "action": "用落点和眨眼分开两拍，给面部一个前景遮挡，控制瞳孔与清晰度。",
+    "check": "人物是否抢走视线？停在目标入画前后，能预判观察方向吗？",
+    "referenceId": "math-walk-s02e09-eye-handoff",
+    "implementationExamples": [
+      "examples/lecture-motion"
+    ]
+  },
+  "route-stops": {
+    "keywords": [
+      "求学路线",
+      "地图轨迹",
+      "行程动画",
+      "解题路线",
+      "概念演变",
+      "路线图"
+    ],
+    "reference": "S02E09 · N08 · 06:32–06:45",
+    "referenceAt": [
+      392,
+      405
+    ],
+    "observation": "同一地点出现两个年份，往返弧线可分，最后的线索指向论文。",
+    "title": "保留旧站点，逐段走出地理或推理路径",
+    "action": "用 ShuyuLecture.route 按站点坐标和到离时间逐段绘制。换题材时让每站保留前一步的证据，分清时间关系和推理关系。让支点沿静止杆移至质心，直接比较重力作用线到支点的距离。",
+    "check": "到站后有停留吗？重访是否落在原点？能区分旅行与投稿、步骤与证明吗？",
+    "referenceId": "math-walk-s02e09-route-stops",
+    "implementationExamples": [
+      "examples/lecture-motion"
+    ]
   }
 }

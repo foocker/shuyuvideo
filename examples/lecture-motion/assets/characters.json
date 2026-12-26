@@ -1,0 +1,31 @@
+{
+  "schema": "shuyu-film-characters/v1",
+  "characters": [
+    {
+      "id": "waves",
+      "characterId": "lecture-motion:waves",
+      "name": "卷发讲师",
+      "kind": "fictional",
+      "family": "math-actor",
+      "design": { "preset": "quill", "face": "curls", "cloth": "triangles", "sleeve": "triangles", "arm": 115, "leg": 130, "torso": 173, "glasses": false },
+      "mathematicalElements": ["板书方程", "刚体转动", "陀螺"],
+      "driver": "ShuyuBoardActor.create, GSAP MorphSVGPlugin, Kontra, ShuyuLecture.writingPose, ShuyuLecture.drift",
+      "source": "character/line-actor/lecturer.js 和 board-actor.js，原创线稿。板书节奏取自本地研究片段的运动测量。",
+      "intervals": [[0, 7.6], [7.6, 16.2], [16.2, 23.8]],
+      "validation": ["板书检查落笔、提笔、撤手、粉笔尖夹持和全板切换。写字肘角随进度保持钝角，从背面看到左前臂和握拳遮住腰背衣纹。失重时没有支撑脚，检查关节骨长、踝间距和鞋尖边界。转眼镜头只露上半身或眼睛，无手部接触。"]
+    },
+    {
+      "id": "bun",
+      "characterId": "lecture-motion:bun",
+      "name": "束发讲师",
+      "kind": "fictional",
+      "family": "math-actor",
+      "design": { "preset": "nova", "face": "bun", "cloth": "quads", "sleeve": "quads", "arm": 115, "leg": 130, "torso": 173, "glasses": false },
+      "mathematicalElements": ["板书方程"],
+      "driver": "ShuyuBoardActor.create, GSAP MorphSVGPlugin, Kontra, ShuyuLecture.writingPose",
+      "source": "character/line-actor/lecturer.js 和 board-actor.js，原创线稿。板书节奏取自本地研究片段的运动测量。",
+      "intervals": [[0, 7.6]],
+      "validation": ["互动页可替换的半身角色，未用于默认导出。沿用同一肩肘腕和粉笔接触点，通过三组预设和两组自填公式检查。双脚不入镜。"]
+    }
+  ]
+}

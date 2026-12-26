@@ -1,6 +1,6 @@
 {
   "schema": "shuyu-reference-library/v1",
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "qualityDimensions": [
     "visual",
     "narrative",
@@ -100,6 +100,18 @@
       "limits": [
         "??????????????????",
         "????????????????????????"
+      ]
+    },
+    {
+      "id": "math-walk-s02e09",
+      "title": "《数学漫步之旅》第二季 09《旋转体运动》",
+      "origin": "user-study-video",
+      "benchmarkEligible": true,
+      "sourcePath": "studies/cases/math-walk-s02e09",
+      "qualityStatus": "unassessed",
+      "sourceReview": "本地逐段批注与抽样观察。未作逐维度质量批准。",
+      "limits": [
+        "仅描述指定时间范围。声音仅测量，未试听。"
       ]
     }
   ],
@@ -560,6 +572,102 @@
         "?????????????",
         "?????????????????"
       ],
+      "qualityReview": {
+        "status": "pending",
+        "approvedDimensions": [],
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "math-walk-s02e09-chalkboard",
+      "sourceId": "math-walk-s02e09",
+      "title": "背身写第一行，撤笔后切完整板面",
+      "time": [
+        260.4,
+        265.6
+      ],
+      "evidenceKind": "directed-clip-observation",
+      "qualityDimensions": [
+        "visual",
+        "rhythm"
+      ],
+      "scope": "原片画面抽样与本地批注第 5 条。",
+      "supports": "一只手留在背后，另一手在分数上下移动，撤手后切到全板。",
+      "doesNotEstablish": "不支持跳过需要展开的数学推导。",
+      "qualityReview": {
+        "status": "pending",
+        "approvedDimensions": [],
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "math-walk-s02e09-weightless",
+      "sourceId": "math-walk-s02e09",
+      "title": "失重时错开躯干、腕部和双脚",
+      "time": [
+        186,
+        194
+      ],
+      "evidenceKind": "directed-clip-observation",
+      "qualityDimensions": [
+        "visual",
+        "rhythm"
+      ],
+      "scope": "原片画面抽样与本地批注第 3 条。",
+      "supports": "身体缓转，空手松下，双膝先后展开，鞋尖逐渐换向。",
+      "doesNotEstablish": "二维表演只供动作参考，不能说明真实角动量。",
+      "qualityReview": {
+        "status": "pending",
+        "approvedDimensions": [],
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "math-walk-s02e09-eye-handoff",
+      "sourceId": "math-walk-s02e09",
+      "title": "把目光交给进入画面的物体",
+      "time": [
+        193.4,
+        209
+      ],
+      "evidenceKind": "directed-clip-observation",
+      "qualityDimensions": [
+        "visual",
+        "rhythm"
+      ],
+      "scope": "原片画面抽样与本地批注第 4 条。",
+      "supports": "年份跨镜落下，面部保留眨眼，眼睛转向左侧的陀螺，人物随后虚化。",
+      "doesNotEstablish": "不推断混音中声音来源或原作实现。",
+      "qualityReview": {
+        "status": "pending",
+        "approvedDimensions": [],
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "math-walk-s02e09-route-stops",
+      "sourceId": "math-walk-s02e09",
+      "title": "保留旧站点，逐段走出地理或推理路径",
+      "time": [
+        392,
+        405
+      ],
+      "evidenceKind": "directed-clip-observation",
+      "qualityDimensions": [
+        "visual",
+        "rhythm"
+      ],
+      "scope": "原片画面抽样与本地批注第 8 条。",
+      "supports": "同一地点出现两个年份，往返弧线可分，最后的线索指向论文。",
+      "doesNotEstablish": "示意路径不能证明真实交通路线或数学结论。",
       "qualityReview": {
         "status": "pending",
         "approvedDimensions": [],

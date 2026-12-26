@@ -13,6 +13,7 @@ description: 设计数语教学动画的对象动作、镜头运动与场景转�
 
 | 需求 | 入口 |
 | --- | --- |
+| 背身板书、失重悬浮、转眼交接、地图与重力矩 | [人物动作与路线试镜](../examples/lecture-motion/README.md) · `runtime/lecture-motion.js` 与 `character/line-actor/board-actor.js`、`lecturer.js` |
 | 按旁白逐笔作图，跟随笔尖，标记直角与等长关系，退淡辅助线 | [分层作图](references/visual-explanation.md#按旁白分层作图)，源码 `runtime/construction.js` |
 | 对象动作的准备、运动、接触、停稳与读取时间 | [动作规范](references/principles.md) |
 | 新人物、数学纹样、不同体型复用同一段表演、按身体位置贴腰或贴头 | [数学人物工坊与动作片段](../examples/math-actors/README.md) · `runtime/actor-motion.js` |
