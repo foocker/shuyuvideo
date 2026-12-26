@@ -43,7 +43,8 @@
       "direction": [
         "采用黑底白线稿，按 style/line-art.md 设计。新人物先看 examples/math-actors/README.md，用参数配置轮廓、比例和数学纹样，先试已有动作片段和目标跟踪。",
         "加载 assets/style/tokens.css、assets/lib/line-art.js、assets/lib/sprite-rig.js、assets/lib/actor-motion.js、assets/lib/line-actor.js 与 assets/lib/illustrator.js。平面动作按固定骨长驱动肘膝，检查袖口、指尖、道具握点和脚底接触。",
-        "用白描交代轮廓，排线跟随衣片或曲面转向。近景关注眼神和手势，远景减少线条。强调色出现时注明对应的数学量。"
+        "场景可作为数学模型环境。按本片概念提出少量细节充分的场景候选，说明对象、动作、数学联系和可能误读，再灵活选用或组合，不将示例固定成镜头模板。",
+        "用白描交代轮廓，排线跟随衣片或曲面转向。近景关注眼神和手势，远景减少线条。彩色可标记对象、类别、方向、路径、状态变化或关键揭示，按 style/line-art.md 保持语义稳定并确保灰度下仍可辨认。"
       ]
     }
   ]

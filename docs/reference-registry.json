@@ -113,6 +113,20 @@
       "limits": [
         "仅描述指定时间范围。声音仅测量，未试听。"
       ]
+    },
+    {
+      "id": "math-walk-s02e06",
+      "title": "《数学漫步之旅》第二季 06《多面体》",
+      "origin": "user-study-video",
+      "benchmarkEligible": true,
+      "sourcePath": "studies/cases/math-walk-s02e06",
+      "qualityStatus": "unassessed",
+      "sourceReview": "本地抽帧与语音识别草稿辅助定位。待补人工逐段解读，未作质量维度批准。",
+      "limits": [
+        "当前观察基于十秒间隔抽帧和少量关键段取样，未逐帧检查。",
+        "声音仅作本机语音识别与响度测量，未试听。",
+        "数学与人物史信息仍需单独核查。"
+      ]
     }
   ],
   "references": [
@@ -668,6 +682,126 @@
       "scope": "原片画面抽样与本地批注第 8 条。",
       "supports": "同一地点出现两个年份，往返弧线可分，最后的线索指向论文。",
       "doesNotEstablish": "示意路径不能证明真实交通路线或数学结论。",
+      "qualityReview": {
+        "status": "pending",
+        "approvedDimensions": [],
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "math-walk-s02e06-symmetry-colour",
+      "sourceId": "math-walk-s02e06",
+      "title": "让一组金色虚线显出旋转对称",
+      "time": [
+        44,
+        58.36
+      ],
+      "evidenceKind": "directed-clip-observation",
+      "qualityDimensions": [
+        "visual",
+        "rhythm"
+      ],
+      "scope": "关键帧取样覆盖花瓶旁的正方形旋转与后续对称线条。",
+      "supports": "白色轮廓维持对象身份，金色虚线短时标出对称结构和需要比较的位置。",
+      "doesNotEstablish": "动画本身不证明旋转对称的完整分类，也不建立全片通用的颜色语义。",
+      "qualityReview": {
+        "status": "pending",
+        "approvedDimensions": [],
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "math-walk-s02e06-flatland-slice",
+      "sourceId": "math-walk-s02e06",
+      "title": "让平面居民看见立方体的切片变化",
+      "time": [
+        262.87,
+        290.07
+      ],
+      "evidenceKind": "directed-clip-observation",
+      "qualityDimensions": [
+        "visual",
+        "explanation"
+      ],
+      "scope": "按旁白识别时间并以关键帧复核方形、六边形和退场过程。",
+      "supports": "同一个立方体穿过平面时，截面形状随位置改变后消失。",
+      "doesNotEstablish": "低维类比不能单独证明四维空间存在，也不能替代截面几何的条件说明。",
+      "qualityReview": {
+        "status": "pending",
+        "approvedDimensions": [],
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "math-walk-s02e06-shadow-projection",
+      "sourceId": "math-walk-s02e06",
+      "title": "用旋转投影保留立方体的顶点和边",
+      "time": [
+        371.78,
+        397.78
+      ],
+      "evidenceKind": "directed-clip-observation",
+      "qualityDimensions": [
+        "visual",
+        "explanation"
+      ],
+      "scope": "关键帧覆盖立方体投影、旋转坐标系阴影与其他多面体示例。",
+      "supports": "观众可以沿投影轮廓追踪顶点、边和形状变化。",
+      "doesNotEstablish": "二维投影丢失深度信息，不能单独恢复三维构型或证明四维结论。",
+      "qualityReview": {
+        "status": "pending",
+        "approvedDimensions": [],
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "math-walk-s02e06-hypercube-net",
+      "sourceId": "math-walk-s02e06",
+      "title": "把立方体的展开类比延伸到超立方体",
+      "time": [
+        418.78,
+        441.86
+      ],
+      "evidenceKind": "directed-clip-observation",
+      "qualityDimensions": [
+        "visual",
+        "explanation"
+      ],
+      "scope": "关键帧取样覆盖立方体展开示例、八个立方体组成的超立方体模板及其摊平图。",
+      "supports": "把熟悉的立方体展开结构复用为理解更高维对象的视觉类比。",
+      "doesNotEstablish": "二维模板不是四维实体，画面没有证明超立方体的全部组合关系。",
+      "qualityReview": {
+        "status": "pending",
+        "approvedDimensions": [],
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidence": []
+      }
+    },
+    {
+      "id": "math-walk-s02e06-polychora-count",
+      "sourceId": "math-walk-s02e06",
+      "title": "用金色线框突出四维正多胞体的例子",
+      "time": [
+        474.82,
+        503.98
+      ],
+      "evidenceKind": "directed-clip-observation",
+      "qualityDimensions": [
+        "visual",
+        "explanation"
+      ],
+      "scope": "关键帧取样覆盖名称出现、金色线框物体展示和数量说明。",
+      "supports": "金色线框在黑白陈列中把当前介绍的四维候选对象提到前景。",
+      "doesNotEstablish": "展示和计数不是六种正四维多胞体的分类证明。",
       "qualityReview": {
         "status": "pending",
         "approvedDimensions": [],

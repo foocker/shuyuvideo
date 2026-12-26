@@ -59,9 +59,11 @@
 
 ## 已登记的来源片段
 
-- **用户学习视频候选。** 《数学漫步之旅》S02E03、《What was Euclid really doing?》、OpenMotion Motion Studies、《世界上只有三种曲面》、MOVE 37 和《Animation vs. Geometry》均可进入片段级人工审核流程。对应片段 ID、观察范围和当前质量审核状态见 [reference-registry.json](reference-registry.json)。目前均未批准任何质量维度。来源视频被选作学习材料，不自动等于片段已通过质量标杆审查。
+- **用户学习视频候选。** 《数学漫步之旅》S02E03、S02E06、《What was Euclid really doing?》、OpenMotion Motion Studies、《世界上只有三种曲面》、MOVE 37 和《Animation vs. Geometry》均可进入片段级人工审核流程。对应片段 ID、观察范围和当前质量审核状态见 [reference-registry.json](reference-registry.json)。目前均未批准任何质量维度。来源视频被选作学习材料，不自动等于片段已通过质量标杆审查。
 
   《数学漫步之旅》S02E03 的本地批注覆盖 01:06 指尖交接、02:31 标记、公设、04:33 触碰与坍塌、06:00 球面实验、06:05–06:50 圆盘行走，以及 08:15–08:44 模型选择。第 2 条的手势另有数语[手腕轨迹试作](../examples/sprite-actor/README.md#手腕轨迹与肘部位置)，第 13 条对应[圆盘行走试作](../examples/disk-walk/README.md)。两者是仓库自产的实现样例，不是质量标杆。
+
+  《数学漫步之旅》S02E06 有机器辅助章节地图和关键帧拼图。候选观察包括 00:44–00:58 的旋转对称、04:23–04:50 的立方体截面变化、05:42–06:02 的展开与类比，以及 06:58–07:18 的超立方体模板。人工解析仍待补，候选片段没有批准质量维度；声音只做本机识别和测量，未试听。
 
 - **OpenMotion 的 Motion Studies，18.42–23.01 秒。** 先看六点连成的密网，再沿已有连线辨认一个三角形。对照[七个选段与两种布光素材](../motion/references/openmotion-picks.md)，本机可打开 `studies/openmotion-picks/index.html`。
 
