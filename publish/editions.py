@@ -27,7 +27,8 @@ def overrides(source):
 def validate_overrides(data, path='发布设置'):
     if not isinstance(data, dict) or set(data) - {'ai', *SIZES}:
         raise ValueError(f'未知分发配置，请检查 {path}')
-    if type(data.get('ai', True)) is not bool:
+    data = {'ai': False, **data}
+    if type(data['ai']) is not bool:
         raise ValueError('ai 必须为布尔值')
     for name in SIZES:
         spec = data.get(name, {})

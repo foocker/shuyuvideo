@@ -39,7 +39,7 @@ def settings(key, src, path):
     saved = editions.overrides(src)
     defaults = dist.backend()
     title, text = editions.sources(src) if (src/'cover.json').is_file() else (key, '')
-    form = dict(ai=saved.get('ai', True))
+    form = dict(ai=saved['ai'])
     for name in NAMES:
         base = defaults['platforms'][name]
         # Leave the Bili declaration to edition(), so toggling it is reversible.

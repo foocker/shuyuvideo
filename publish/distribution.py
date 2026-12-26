@@ -11,7 +11,7 @@ import sys
 import uuid
 
 import production as cover
-from editions import artwork, edition, overrides, read, sources
+from editions import artwork, edition, overrides, read, sources, validate_overrides
 from targets import NAMES, active, require_target
 from workspace import ROOT, inside, config, output_dir, project_lock
 
@@ -149,8 +149,7 @@ def build_plan(project, delivery, media, names, target, occupied, requested=None
     for name in names:
         require_target(name)
     defaults = read(BACKEND)['platforms']
-    if edits is None:
-        edits = overrides(media['source'])
+    edits = overrides(media['source']) if edits is None else validate_overrides(edits)
     copy = sources(media['source'])
     settings = {n: {**defaults[n], **edits.get(n, {}), 'custom_tags': 'tags' in edits.get(n, {})}
                 for n in names}
@@ -159,7 +158,7 @@ def build_plan(project, delivery, media, names, target, occupied, requested=None
     for name, spec in settings.items():
         jobs[name] = dict(**account_job(name), schedule=slots[name].isoformat(),
                           movie=str(media['movie']), sha256=delivery['video']['sha256'],
-                          **edition(name, spec, copy, edits.get('ai', True)),
+                          **edition(name, spec, copy, edits['ai']),
                           covers=artwork(name, media, target / name, spec.get('covers', {})))
     plan = {'project': project, 'title': copy[0], 'date': next(iter(slots.values())).date().isoformat(),
             'source_cover': delivery['cover']['sha256'], 'jobs': jobs}

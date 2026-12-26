@@ -188,10 +188,25 @@ class DistributionTests(unittest.TestCase):
         jobs = dist.read(Path(self.run_action('preview')['plan']))['jobs']
         self.assertEqual(jobs['bilibili']['title'], '地砖里的对称')
         self.assertEqual(jobs['bilibili']['tags'], ['对称'])
-        self.assertTrue(jobs['bilibili']['description'].startswith('观察地砖的图案。'))
+        self.assertEqual(jobs['bilibili']['description'], '观察地砖的图案。')
+        self.assertFalse(any(job['ai'] for job in jobs.values()))
         self.assertEqual(jobs['tencent']['description'], '试着移动一块地砖。')
         self.assertEqual(editions.length('几何😀'), 4)
         self.assertFalse(self.calls)
+
+    def test_ai_is_opt_in_for_both_sites(self):
+        self.run_action()
+        self.assertEqual(len(self.calls), 2)
+        for _, job in self.calls:
+            self.assertIs(job['ai'], False)
+            self.assertEqual(job['description'], '试着移动一块地砖。')
+        self.save(self.source / 'publish/distribution.json', {'ai': True})
+        jobs = dist.read(Path(self.run_action('preview')['plan']))['jobs']
+        self.assertTrue(all(job['ai'] for job in jobs.values()))
+        self.assertEqual(jobs['bilibili']['description'], '试着移动一块地砖。\n\n本视频含 AI 生成内容。')
+        self.assertEqual(jobs['tencent']['description'], '试着移动一块地砖。')
+        with self.assertRaisesRegex(ValueError, '布尔值'):
+            editions.validate_overrides({'ai': 'false'})
 
     def test_cli_dispatches_only_the_selected_action(self):
         with patch.object(publishing.distribution, 'run', return_value={'ok': True}) as run, \

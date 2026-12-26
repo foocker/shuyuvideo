@@ -134,6 +134,14 @@ class StudioTests(unittest.TestCase):
         self.assertNotIn('duration', record)
         self.assertEqual(record['referenceTrials'][0]['at'], [1, 2.5])
 
+    def test_posting_ai_defaults_off_and_preserves_explicit_setting(self):
+        info = self.call('posting-settings')
+        self.assertIs(info['form']['ai'], False)
+        for value in (True, False):
+            self.call('posting-save', form=dict(info['form'], ai=value), revision=info['revision'])
+            info = self.call('posting-settings')
+            self.assertIs(info['form']['ai'], value)
+
     def test_collection_editor_defaults_and_saves_without_upload(self):
         import posting
         with patch.object(posting.dist, 'worker') as worker, patch.object(posting.dist, 'aliases', return_value={}):
