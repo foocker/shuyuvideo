@@ -56,7 +56,7 @@
 | 构思与改稿 | [解释设计](writing/references/editing.md) · [改稿案例](examples/writing/EDITING.md) · [旁白规范](docs/NARRATION.md) |
 | 数学与动画 | [数学核对与 Manim](math/README.md) · [用运动解释数学关系](motion/references/visual-explanation.md) · [镜头动作脚本](motion/references/action-script.md) |
 | 风格与角色 | [风格指南](style/README.md) · [角色素材库](character/README.md) · [品牌片头](brand/README.md) |
-| 声音与交付 | [配音、音效与混音](sound/README.md) · [封面制作](cover/SKILL.md) · [交付核对](docs/VALIDATION.md#交付核对) · [B 站与视频号分发](publish/SKILL.md) |
+| 声音与交付 | [本地配乐库与只读接口](sound/README.md#只读配乐查询) · [配音、音效与混音](sound/README.md) · [封面制作](cover/SKILL.md) · [交付核对](docs/VALIDATION.md#交付核对) · [B 站与视频号分发](publish/SKILL.md) |
 | 研究与复盘 | [参考片段登记表](docs/reference-registry.json) · [评分标准](docs/QUALITY-RUBRIC.md#维度锚点) |
 
 ## 统一工作区

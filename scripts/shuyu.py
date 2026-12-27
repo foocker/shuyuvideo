@@ -93,7 +93,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', choices=['setup', 'start', 'learn', 'character', 'list', 'layout', 'doctor', 'test', 'math', 'writing', 'listen', 'cover', 'deliver', 'publish', 'validate',
                                          'prepare', 'draft', 'render', 'check', 'snapshot', 'preview', 'status',
-                                         'timeline', 'remix', 'revoice', 'exec'])
+                                         'timeline', 'music', 'remix', 'revoice', 'exec'])
     parser.add_argument('args', nargs=argparse.REMAINDER)
     opts = parser.parse_args(argv)
     args = opts.args
@@ -132,6 +132,9 @@ def main(argv=None):
                 print(f"{shot['index']:02}  {shot['start']:8.3f}–{shot['end']:8.3f}  "
                       f"{shot['id']}  {shot.get('action', shot.get('subject', ''))}")
         return 0
+    if opts.command == 'music':
+        from music_library import main as music_main
+        return music_main(args)
     if opts.command == 'remix':
         sys.path[:0] = [str(ROOT / 'sound'), str(ROOT / 'cover')]
         from remix import main as remix_main

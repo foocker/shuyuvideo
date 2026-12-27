@@ -18,6 +18,41 @@
 .\shuyu.ps1 exec sound/mix.py output/<项目>/project    # 混音并验收；失败返回非零退出码
 ```
 
+## 只读配乐查询
+
+外部脚本和 Agent 在数语仓库根目录调用同一个 CLI，标准输出为 JSON。命令只读本机配乐库，不联网、不写作品、不混音。
+
+```powershell
+.\shuyu.ps1 music
+.\shuyu.ps1 music --topic "数学史串讲"
+.\shuyu.ps1 music --topic "数学史串讲" --id "my-track"
+```
+
+在其他平台使用 `python scripts/shuyu.py music` 和相同参数。无条件时列出可用的本地配乐。`--topic` 按主题精确匹配默认设置，忽略空白和大小写，同时对曲名、曲风和用途做包含搜索。`--id` 精确限制返回的版本。仅按 ID 查询不会获得任何主题的默认资格。
+
+`tracks` 提供本机绝对路径、曲目元数据和逐曲的 `requiresConfirmation`。只在 `ok` 为真且 `defaultId` 指向的条目明确返回 `requiresConfirmation: false` 时沿用默认。其余曲目逐首由用户确认。查询无结果、未配置、文件不匹配或默认冲突时，`defaultId` 为 `null`，原因见 `reason`。格式错误或读取失败时命令返回非零退出码。查询不验证公开使用权利。
+
+### 建立自己的本地库
+
+把可用音频放进 `sound/library/music/`，在 `sound/library/index.json` 的 `music` 数组追加记录。每首保留唯一 ID、相对库根目录的文件路径、曲名、作者、来源、适用场景、许可和文件 SHA-256。旧库无需迁移。下面的占位符须替换为自己的数据。
+
+```json
+{
+  "music": [
+    {"id": "my-track", "title": "曲名", "path": "music/my-track.flac", "author": "作者",
+     "source": "素材来源", "use": "适用场景", "license": "许可记录", "sha256": "文件摘要"}
+  ]
+}
+```
+
+新库默认所有曲目需要人工确认。只有用户明确指定某个版本为某类主题的默认配乐时，才在本机 `sound/library/music-defaults.json` 登记。文件摘要用小写十六进制，必须与索引及实际文件一致。每个主题只对应一条规则。单次选用和使用反馈不会新增默认。
+
+```json
+{"defaults": [{"id": "my-track", "sha256": "用户确认版本的文件摘要", "topics": ["示例主题"]}]}
+```
+
+只把接口、规则和通用示例纳入版本管理。`sound/library/` 和 `films/` 保持 Git 忽略，每台电脑独立管理素材与默认设置。
+
 ## 讲解员角色与 API 配音
 
 默认讲解员是 Qwen 许南川。`--role default` 与 `--role qwen-xunan` 共用配音缓存。需要沿用稿件中的 Edge 音色时使用 `--role edge`。配置统一放在工作区根 `tools/shuyuvideo/.env`；首次使用可从 [.env.example](../.env.example) 复制。`.env` 已加入 Git 忽略和公共构建包排除规则，密钥不写入稿件、缓存或时钟。
